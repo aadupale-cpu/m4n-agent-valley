@@ -1,0 +1,156 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{charter}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+
+\definecolor{primary}{RGB}{30,58,95}
+\definecolor{accent}{RGB}{180,120,40}
+\definecolor{surface}{RGB}{244,247,251}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=primary,
+  citecolor=primary,
+  urlcolor=primary,
+  pdftitle={m4n Agent Valley v18: Workload Rebalancing, AGY CLI Integration, Autonomous HITL Gating, and Forensic Audit},
+  pdfauthor={m4n Agent Valley Engineering}
+}
+
+\setlength{\parskip}{6pt plus 2pt minus 1pt}
+\setlength{\parindent}{0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\color{primary}\textbf{m4n Agent Valley v18} --- Undocumented Updates \& Forensic Audit}
+\rhead{\small\color{gray}December 17, 2026}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\takeaway}[2]{%
+  \vspace{6pt}\noindent\colorbox{surface}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+      \vspace{4pt}\textbf{\color{primary}#1:}\hspace{0.5em}#2\vspace{4pt}%
+    }%
+  }\vspace{6pt}%
+}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries\color{primary} Rebalancing Multi-Agent Software Factories on Colab L4:\\[4pt]
+  AGY CLI Routing, 20-Second Autonomous HITL Gating, and Forensic Hygiene}\\[10pt]
+  {\normalsize m4n Agent Valley Architecture Technical Report (v16.16 -- v18.4)}\\[4pt]
+  {\small\color{gray} December 17, 2026 \quad$\cdot$\quad Runtime Target: Google Colab L4 GPU (51\,GB RAM) \& Capacitor Android APK}
+\end{center}
+
+\begin{abstract}
+\noindent Production telemetry from 3,517 events (120.3\,min tracked hero runtime) and 24 empirical build runs in \textit{m4n Agent Valley} revealed severe workload skew: the primary coding agent (\textbf{Baiken}) consumed 68.0\% of total runtime (81.8\,min) while trapped in a single slow cloud reasoning model (NVIDIA NIM 550B), leaving \textbf{Yuzuriha} (3.6\%) and \textbf{Reflector} (3.3\%) underutilized and requiring 100\% manual Human-in-the-Loop (HITL) approval. This paper documents the previously unrecorded v16.16--v18.4 engineering upgrades---including Dual-Router Search, native PDF/URL ingestion, frontend/backend tech-debt sweeping, role-split CLI execution (Baiken on AGY CLI via PTY; Shiranui Council on Research CLI), Shiranui manifest hard gating, Baiken step caps, Yuzuriha 3-pass surgical repair with a checked-file ledger, AGY Plan Assessor scoring, and Ahri's 20-second 3-zone Auto-Accept/Auto-Reject gate. A 1,000-run Monte Carlo simulation calibrated to the 24 real runs predicts a +18.3-point mean quality increase (55.6 to 73.9), a 78.1\% reduction in mean wall time (254.1\,s to 55.8\,s), and a 79.7\% reduction in manual HITL interruptions. Finally, a post-wiring forensic audit uncovered and resolved five latent cross-file defects before production deployment.
+\end{abstract}
+
+\section{Introduction}
+Autonomous multi-agent coding pipelines deployed on ephemeral cloud GPUs frequently suffer from two coupled failure modes: \textit{model-lane congestion}, where a single high-latency reasoning endpoint bottlenecks iterative file editing, and \textit{approval fatigue}, where every minor patch blocks indefinitely on synchronous human review. In \textit{m4n Agent Valley}, six specialized personas---Shiranui (architect), Ink Mai (research lead and council host), Baiken (software factory builder), Yuzuriha (deterministic verifier and failure debugger), Ahri (diff inspector and quality gate), and Reflector (post-mortem rule distiller)---coordinate over a Cold Google Drive / Hot SSD split.
+
+Telemetry from live sessions (\texttt{events.jsonl}, $N=3{,}517$ events; \texttt{gear\_stats.json}, $n=24$ runs) exposed an imbalanced pipeline: 85.5\% of active wall time (74.7\,min) was spent inside LLM thinking loops rather than deterministic tool execution (12.6\% shell/test, 1.5\% file reads, 0.5\% file writes). Worse, \texttt{nvidia/nemotron-3-ultra-550b-a55b} accumulated 125.2\,min of runtime and 19 rate-limit cooldowns while AGY CLI recorded zero execution runs. This report formalizes the complete set of v16.16--v18.4 architectural upgrades and forensic fixes applied to eliminate these bottlenecks without breaking live Drive or Android APK wiring.
+
+\section{Methods}
+\subsection{Undocumented Pre-Rebalance Infrastructure Upgrades (v16.16 -- v18.3)}
+Prior to workload rebalancing, four foundational system upgrades were shipped and verified:
+\begin{enumerate}
+  \item \textbf{Shadowed UI Resolution \& Glassmorphism Hygiene:} Fixed \texttt{app\_v16.py} to prioritize \texttt{factory/web/valley\_v16.html} over stale sibling copies; consolidated 16 fragmented \texttt{<style>} blocks into 2 (reducing \texttt{valley\_v16.html} from 14,200 to 9,955 lines, $-13.5$\,KB, 26/26 JS blocks passing \texttt{node --check}, 0 duplicate HTML IDs); switched dark/Sumi-e/Void inner surfaces to pure black translucent overlays (\texttt{rgba(0,0,0,0.28--0.40)}).
+  \item \textbf{Dual-Router Search \& Native Document Ingestion:} Wired \texttt{GET /api/search} and \texttt{GET /api/search/health} into \texttt{app\_v16.py} with adaptive 50$\rightarrow$25 health backoff, automatically routing queries containing \texttt{"research"} or \texttt{"study"} to OpenAlex, Semantic Scholar, and arXiv while routing general queries to DuckDuckGo. Added native PDF parsing (Gemini PDF + \texttt{pypdf}/\texttt{pdftotext}) and an SSRF-guarded URL fetcher (\texttt{GET /api/fetch-url}, up to 3 pasted URLs in Ink Mai chat).
+  \item \textbf{Backend Tech-Debt Sweep:} Eliminated all 7 silent \texttt{except Exception: pass} handlers (0 bare \texttt{except:} blocks remaining) and refactored \texttt{do\_POST()} ($694 \rightarrow 431$ lines) and \texttt{do\_GET()} ($415 \rightarrow 297$ lines) with full \texttt{py\_compile} verification.
+  \item \textbf{Unified Research-Report Skill:} Added \texttt{council-research-report} and repaired two dangling starter definitions (\texttt{web-scraper-playwright}, \texttt{job-search-pipeline}) in \texttt{role\_skills\_manifest.json} (100\% referential integrity across 6 roles and 14 skills).
+\end{enumerate}
+
+\subsection{v18.0 Workload Rebalance \& Guardrail Architecture}
+To decouple research reasoning from high-frequency code execution, six coordinated rules were wired across \texttt{majorana\_brain.py}, \texttt{app\_v16.py}, \texttt{valley\_v16.html}, \texttt{role\_skills\_manifest.json}, and \texttt{Majorana-1Fact\_v16\_Clean.ipynb}:
+\begin{itemize}
+  \item \textbf{Per-Role \texttt{god} Mode Unlock:} \texttt{call\_majorana()} now routes \texttt{builder} away from slow NIM 550B onto Cerebras (\texttt{qwen-3-32b}, \texttt{llama-3.3-70b}), Groq (\texttt{llama-3.3-70b-versatile}), and NIM 30B Lightning fallback, while preserving NIM 550B for \texttt{architect} (Shiranui).
+  \item \textbf{Baiken AGY CLI (PTY) + Step Caps + Skill Trim:} On software-factory tasks, Baiken invokes interactive AGY CLI through \texttt{PTYSession} (preventing non-TTY hang bug \#318) with \texttt{agy-fast} and \texttt{AGENTS\_LEARNED.md} symlinked into \texttt{\~/.config/agy/skills/}. Baiken's manifest was trimmed from 11 to 7 pure coding/UI skills, and default loop steps are capped at 25 (Gears 1--2) and 45 (Gears 3--4).
+  \item \textbf{Shiranui Hard Gate \& AGY Plan Assessor:} Before Baiken wakes, a hard gate enforces $\ge 1$ concrete target file in \texttt{file\_manifest.json} (re-shaping once or extracting verified targets deterministically). Post-merge, Ahri/AGY Plan Assessor scores all three Shiranui Council plans ($0$--$100$) and sets \texttt{default\_plan\_id} to the top scorer before the 5-minute auto-pick.
+  \item \textbf{Yuzuriha 3-Pass Surgical Repair \& Reflector Auto-Trigger:} On \texttt{gate\_failed}, Yuzuriha (\texttt{debugger}: Codestral/Devstral $\rightarrow$ Groq \texttt{qwen3-32b}) executes up to 3 minimal-diff patch passes while recording a \texttt{yuzuriha\_ledger} in the proof packet. Reflector auto-fires whenever $\text{steps} > 35$, $\text{score} < 50$, or $\text{gate\_failed} \ge 2$.
+  \item \textbf{Ahri 20-Second 3-Zone Auto-Steer Gate:} Every completed build receives a deterministic policy $g(s, p, h)$ where $s \in [0,100]$ is Ahri's audit score, $p \in \{0,1\}$ is deterministic gate pass status, and $h \in \{0,1\}$ flags destructive/external actions (e.g., \texttt{git push --force}, \texttt{rm -rf /}, job submissions, zero-file diffs):
+\end{itemize}
+
+\begin{equation}
+g(s, p, h) = \begin{cases}
+\text{Manual HITL} & \text{if } h = 1 \text{ or } (p = 1 \land 55 \le s < 75), \\
+\text{Auto-Accept (20\,s timer)} & \text{if } h = 0 \land p = 1 \land s \ge 75, \\
+\text{Auto-Reject (20\,s timer)} & \text{if } h = 0 \land (p = 0 \lor s < 55).
+\end{cases}
+\end{equation}
+
+A 2-second watchdog tick in \texttt{app\_v16.py} executes expired unpaused timers, while \texttt{POST /api/hitl/pause} and the live \texttt{\#v18AhriGateBar} control in \texttt{valley\_v16.html} allow instant operator freeze or resume.
+
+\section{Results}
+\subsection{Calibrated Monte Carlo Performance Projection ($N=1{,}000$)}
+Table~\ref{tab:sim} summarizes the 1,000-run simulation calibrated to the 24 real \texttt{gear\_stats.json} runs, and Table~\ref{tab:roles} reports the before-vs.-target hero workload distribution.
+
+\begin{table}[!htbp]
+\centering
+\caption{Baseline Empirical Telemetry ($n=24$) vs. Simulated v18 Rebalance ($N=1{,}000$).}
+\label{tab:sim}
+\begin{tabularx}{\linewidth}{Xrrr}
+\toprule
+\textbf{Build Quality / Latency Metric} & \textbf{Real Baseline} & \textbf{v18 Simulated} & \textbf{Delta} \\
+\midrule
+Mean Ahri Quality Score (0--100) & 55.6 & 73.9 & $+18.3$\,pts \\
+Clean High-Hygiene Pass ($\text{score} \ge 70$) & 42.0\% & 63.5\% & $+21.5$\,pts \\
+Mean Steps per Task & 38.3 & 11.4 & $-70.4\%$ \\
+Mean Wall Time per Task & 254.1\,s & 55.8\,s & $-78.1\%$ \\
+Manual HITL Interruptions & 100.0\% & 20.3\% & $-79.7\%$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Hero Role Routing, Measured Baseline Runtime, and v18 Guardrails.}
+\label{tab:roles}
+\begin{tabularx}{\linewidth}{llrrX}
+\toprule
+\textbf{Hero} & \textbf{Primary Engine / Lane} & \textbf{Before} & \textbf{Target} & \textbf{Enforced v18 Guardrail} \\
+\midrule
+Baiken & AGY CLI (PTY) $\rightarrow$ Cerebras/Groq & 68.0\% & $\sim$35\% & 7 dev skills; 25-step (G1/2) / 45-step (G3/4) cap \\
+Shiranui & NIM 550B $\rightarrow$ NIM 30B / Gemini & 10.6\% & $\sim$22\% & Hard gate: $\ge 1$ file in \texttt{file\_manifest.json} \\
+Yuzuriha & Codestral/Devstral $\rightarrow$ Groq 32B & 3.6\% & $\sim$16\% & Up to 3 minimal-diff repair passes + ledger \\
+Ink Mai & Cloudflare Llama-3.3 $\rightarrow$ Gemini & 8.5\% & $\sim$13\% & Dual-router search, PDF/URL intake, 5\,m pick \\
+Ahri & Groq 70B $\rightarrow$ 32B / OpenRouter & 6.0\% & $\sim$9\% & AGY Plan Assessor + 20\,s 3-zone HITL gate \\
+Reflector & HF Qwen2.5-32B $\rightarrow$ Mistral & 3.3\% & $\sim$5\% & Auto-fires: steps$>35$, score$<50$, fails$\ge 2$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Forensic Cross-File Audit: Six Latent Defects Caught \& Fixed}
+A systematic post-wiring audit across all five production artifacts uncovered six real defects that standard single-file syntax checks missed; all six were patched and verified prior to final Drive deployment (Table~\ref{tab:audit}).
+
+\begin{table}[!htbp]
+\centering
+\caption{Forensic Audit Catches Resolved in v18.1 Before Production Cutover.}
+\label{tab:audit}
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Catch \& File} & \textbf{Root Cause} & \textbf{Verified Fix} \\
+\midrule
+\#1 Notebook Link (\texttt{valley\_v16.html}) & \texttt{DEFAULT\_NOTEBOOK\_URL} still pointed to the superseded notebook ID. & Updated to the fresh v18.1 Colab notebook URL and rebuilt Android zip. \\
+\#2 Symlink Path (\texttt{.ipynb} C1/C5) & Symlinked \texttt{COLD/AGENTS\_LEARNED.md} instead of \texttt{COLD/runs/AGENTS\_LEARNED.md}. & Repointed Cell 1 \& Cell 5 symlinks to \texttt{COLD/runs/AGENTS\_LEARNED.md}. \\
+\#3 Dropped Gate (\texttt{valley\_v16.html}) & SSE \texttt{pendingHitl} parser omitted \texttt{ahri\_gate} and \texttt{files\_written}. & Preserved both fields in \texttt{pendingHitl} so \texttt{\#v18AhriGateBar} renders live. \\
+\#4 Gear 5 Bypass (\texttt{majorana\_brain.py}) & Gear 5 Overdrive emitted \texttt{await\_approval} without computing \texttt{ahri\_gate}. & Wired \texttt{compute\_ahri\_gate\_decision()} + \texttt{files\_written} into Gear 5. \\
+\#5 Dirty-Tree Bug (\texttt{majorana\_brain.py}) & \texttt{if f not in before\_set or f in after\_list} was a tautology on dirty repos. & Replaced with strict new-file + \texttt{git diff} delta comparison. \\
+\#6 20\,s Race (\texttt{app\_v16.py}) & Manual \texttt{/api/hitl} lacked \texttt{\_AHRI\_GATE\_LOCK} against the 2\,s watcher. & Wrapped manual Approve/Reject state transitions in \texttt{\_AHRI\_GATE\_LOCK}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\takeaway{Verification Summary}{All modified artifacts passed automated gates: \texttt{py\_compile} and Python AST on \texttt{majorana\_brain.py} and \texttt{app\_v16.py}, 6/6 Ahri gate unit tests, 2/2 task-router tests, 26/26 inline JS blocks via \texttt{node --check} with 0 duplicate HTML IDs, 0 dangling role-skill references, and Python AST validation on Colab Cells 1 and 5.}
+
+\section{Discussion}
+Three engineering principles emerge from this migration. First, \textbf{splitting research and execution tracks} eliminates the dominant source of latency without sacrificing architectural rigor: Shiranui retains deep reasoning (NIM 550B) for specs while Baiken runs fast, bounded coding loops (AGY CLI / Cerebras / Groq). Second, \textbf{bounded autonomy outperforms zero-HITL}: reserving manual review for the 20.3\% gray zone and hard-gated destructive actions captures nearly 80\% of the speed win while preserving operator safety. Third, \textbf{cross-file contract audits are non-negotiable}: five of the six forensic catches spanned file boundaries (Notebook$\leftrightarrow$Brain path, Brain$\leftrightarrow$UI SSE payload, Watcher$\leftrightarrow$HTTP lock, and UI$\leftrightarrow$Drive notebook ID) where isolated unit tests alone remained green.
+
+\end{document}

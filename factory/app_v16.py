@@ -2185,8 +2185,8 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
         if path in ("/", "/index.html", "/valley_v16.html"):
             here = pathlib.Path(__file__).resolve().parent
             valley = next(
-                (p for p in (here / "valley_v16.html", here / "web" / "valley_v16.html") if p.exists()),
-                here / "valley_v16.html",
+                (p for p in (here / "web" / "valley_v16.html", here / "valley_v16.html") if p.exists()),
+                here / "web" / "valley_v16.html",
             )
             if not valley.exists():
                 alt = pathlib.Path("/content/drive/MyDrive/majoranawp/valley.html")
@@ -2421,6 +2421,15 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
             cfg.pop("app_password", None)
             return self._json({"ok": True, **cfg})
 
+        if path == "/api/apps/list":
+            return self._json({"ok": True, "apps": _list_repo_apps()})
+
+        if path == "/api/autosim/workspace-inputs":
+            return self._json(_list_autosim_workspace_inputs())
+
+        if path.startswith("/apps/"):
+            return _proxy_app_request(self, "GET", self.path)
+
         if path == "/api/autosim/status":
             try:
                 as_mod = load_autosim_module()
@@ -2552,7 +2561,10 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
-        if path not in ("/api/agent/override", "/api/repos/delete", "/api/files/delete", "/api/repos/pull", "/api/hitl", "/api/gmail/config", "/api/gmail/test", "/api/evolve", "/api/evolve/apply", "/api/agy/prefs", "/api/valley/preset", "/api/media/analyze", "/api/inkmai/chat", "/api/repos/push-drive", "/api/autosim/start", "/api/autosim/step", "/api/autosim/branch", "/api/autosim/auto", "/api/handover", "/api/terminal/exec", "/api/majorana/wake"):
+        if path.startswith("/apps/"):
+            return _proxy_app_request(self, "POST", self.path)
+
+        if path not in ("/api/agent/override", "/api/repos/delete", "/api/files/delete", "/api/repos/pull", "/api/hitl", "/api/gmail/config", "/api/gmail/test", "/api/evolve", "/api/evolve/apply", "/api/agy/prefs", "/api/valley/preset", "/api/media/analyze", "/api/inkmai/chat", "/api/repos/push-drive", "/api/autosim/start", "/api/autosim/step", "/api/autosim/branch", "/api/autosim/auto", "/api/handover", "/api/terminal/exec", "/api/majorana/wake", "/api/apps/start", "/api/apps/stop", "/api/autosim/send-report"):
             if V16_ROUTES.handle_post(self):
                 return
         touch_activity()
@@ -3084,9 +3096,14 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
                     hot_root = pathlib.Path(HOT).resolve()
                     if not (resolved.is_relative_to(cold_root) or resolved.is_relative_to(hot_root)):
                         return self._json({"ok": False, "error": "csv_path outside COLD/HOT sandbox"}, 400)
+                spec_text = str(body.get("spec_text") or "").strip()
                 res = as_mod.create_run(name=name, dataset_id=dataset_id, csv_path=csv_path, cold_dir=COLD)
                 if res.get("ok"):
                     r = res["run"]
+                    if spec_text:
+                        sd = pathlib.Path(COLD) / "runs" / "autosim" / "specs"
+                        sd.mkdir(parents=True, exist_ok=True)
+                        (sd / f"{r['id']}.md").write_text(spec_text, encoding="utf-8")
                     append_event("autosim", r["id"], f"Started AutoSim run: {r['name']} (baseline RMSE={r['baseline_rmse']})")
                 return self._json(res, 200 if res.get("ok") else 400)
             except Exception as exc:
@@ -3267,8 +3284,218 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
             except Exception as exc:
                 return self._json({"ok": False, "error": str(exc)}, 500)
 
+        if path == "/api/apps/start":
+            return self._json(_start_repo_app(str(body.get("repo") or ""), str(body.get("cmd") or "")))
+
+        if path == "/api/apps/stop":
+            return self._json(_stop_repo_app(str(body.get("repo") or "")))
+
+        if path == "/api/autosim/send-report":
+            raw_run_id = str(body.get("run_id") or "").strip()
+            safe_run_id = re.sub(r"[^A-Za-z0-9._-]+", "_", raw_run_id).strip("._") or "latest"
+            repo = safe_repo_name(str(body.get("repo") or "my-vite-app"))
+            report_md = str(body.get("report_md") or "").strip()
+            if not report_md:
+                return self._json({"ok": False, "error": "report_md required"}, 400)
+            dest = pathlib.Path(COLD) / "repos" / repo / "research"
+            dest.mkdir(parents=True, exist_ok=True)
+            out_file = dest / f"autosim_{safe_run_id}.md"
+            out_file.write_text(report_md, encoding="utf-8")
+            append_event("autosim", safe_run_id, f"Saved AutoSim REPORT.md to {out_file}")
+            return self._json({"ok": True, "path": str(out_file)})
+
         self._json({"error": "not found"}, 404)
 
+
+
+
+# =====================================================================
+# PHASE 2 & 3: UNIVERSAL GITHUB APP RUNNER + AUTOSIM WORKSPACE INPUTS
+# =====================================================================
+import socket as _socket
+import urllib.request as _ureq
+import urllib.error as _uerr
+
+_RUNNING_APPS: dict = {}
+_APPS_LOCK = threading.Lock()
+
+
+def _pick_free_port(start: int = 8801, end: int = 8899) -> int:
+    for p in range(start, end + 1):
+        with _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM) as s:
+            if s.connect_ex(("127.0.0.1", p)) != 0:
+                return p
+    raise RuntimeError("No free app port available in 8801-8899")
+
+
+def _list_repo_apps() -> list:
+    out = []
+    seen = set()
+    for root_label, root_dir in [("hot", pathlib.Path(HOT) / "repos"), ("cold", pathlib.Path(COLD) / "repos")]:
+        if not root_dir.exists():
+            continue
+        for entry in sorted(root_dir.iterdir()):
+            if not entry.is_dir() or entry.name.endswith(".git") or entry.name in seen:
+                continue
+            manifest_path = entry / "valley.app.json"
+            meta = None
+            if manifest_path.exists():
+                try:
+                    meta = json.loads(manifest_path.read_text(encoding="utf-8", errors="replace"))
+                except Exception:
+                    meta = None
+            elif (entry / "package.json").exists():
+                meta = {"name": entry.name, "mode": "web_ui", "start": "npm run dev -- --host 127.0.0.1 --port {PORT}", "auto_detected": True}
+            elif (entry / "app.py").exists():
+                meta = {"name": entry.name, "mode": "web_ui", "start": "python3 app.py", "auto_detected": True}
+            if meta:
+                seen.add(entry.name)
+                with _APPS_LOCK:
+                    info = _RUNNING_APPS.get(entry.name)
+                running = False
+                port = None
+                pid = None
+                if info and info.get("proc") and info["proc"].poll() is None:
+                    running = True
+                    port = info.get("port")
+                    pid = info["proc"].pid
+                out.append({
+                    "repo": entry.name,
+                    "root": root_label,
+                    "name": meta.get("name") or entry.name,
+                    "mode": meta.get("mode") or "web_ui",
+                    "start": meta.get("start") or "",
+                    "install": meta.get("install") or "",
+                    "has_manifest": manifest_path.exists(),
+                    "running": running,
+                    "port": port,
+                    "pid": pid,
+                    "proxy_url": f"/apps/{entry.name}/" if running else None,
+                })
+    return out
+
+
+def _start_repo_app(repo_name: str, custom_cmd: str = "") -> dict:
+    clean = safe_repo_name(repo_name)
+    if not clean:
+        return {"ok": False, "error": "Invalid repo name"}
+    app_dir = pathlib.Path(HOT) / "repos" / clean
+    if not app_dir.exists():
+        app_dir = pathlib.Path(COLD) / "repos" / clean
+    if not app_dir.exists():
+        return {"ok": False, "error": f"Repo not found: {clean}"}
+
+    with _APPS_LOCK:
+        existing = _RUNNING_APPS.get(clean)
+        if existing and existing.get("proc") and existing["proc"].poll() is None:
+            return {"ok": True, "already_running": True, "repo": clean, "port": existing["port"], "pid": existing["proc"].pid, "proxy_url": f"/apps/{clean}/"}
+
+    manifest = {}
+    mp = app_dir / "valley.app.json"
+    if mp.exists():
+        try:
+            manifest = json.loads(mp.read_text(encoding="utf-8", errors="replace"))
+        except Exception:
+            manifest = {}
+
+    cmd_tpl = (custom_cmd or manifest.get("start") or "").strip()
+    if not cmd_tpl:
+        if (app_dir / "package.json").exists():
+            cmd_tpl = "npm run dev -- --host 127.0.0.1 --port {PORT}"
+        elif (app_dir / "app.py").exists():
+            cmd_tpl = "python3 app.py"
+        else:
+            return {"ok": False, "error": "No valley.app.json start command found"}
+
+    port = int(manifest.get("port") or _pick_free_port())
+    cmd = cmd_tpl.replace("{PORT}", str(port))
+    log_dir = pathlib.Path(COLD) / "runs" / "apps"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / f"{clean}.log"
+    env = os.environ.copy()
+    env["PORT"] = str(port)
+    env["GRADIO_SERVER_PORT"] = str(port)
+    env["GRADIO_SERVER_NAME"] = "127.0.0.1"
+    with open(log_path, "ab") as lf:
+        proc = subprocess.Popen(cmd, shell=True, cwd=str(app_dir), env=env, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True)
+    with _APPS_LOCK:
+        _RUNNING_APPS[clean] = {"proc": proc, "port": port, "log": str(log_path), "cmd": cmd}
+    append_event("apps", clean, f"Started app {clean} on port {port} (PID {proc.pid})")
+    return {"ok": True, "repo": clean, "port": port, "pid": proc.pid, "proxy_url": f"/apps/{clean}/", "log": str(log_path)}
+
+
+def _stop_repo_app(repo_name: str) -> dict:
+    clean = safe_repo_name(repo_name)
+    with _APPS_LOCK:
+        info = _RUNNING_APPS.pop(clean, None)
+    if not info or not info.get("proc"):
+        return {"ok": True, "repo": clean, "status": "not_running"}
+    try:
+        info["proc"].terminate()
+    except Exception:
+        pass
+    append_event("apps", clean, f"Stopped app {clean}")
+    return {"ok": True, "repo": clean, "status": "stopped"}
+
+
+def _list_autosim_workspace_inputs() -> dict:
+    csvs, specs = [], []
+    scan_roots = [pathlib.Path(COLD) / "inbox", pathlib.Path(COLD) / "repos", pathlib.Path(HOT) / "repos"]
+    seen = set()
+    for sr in scan_roots:
+        if not sr.exists():
+            continue
+        for p in sr.rglob("*"):
+            if not p.is_file() or "node_modules" in p.parts or ".git" in p.parts:
+                continue
+            sp = str(p)
+            if sp in seen:
+                continue
+            suf = p.suffix.lower()
+            if suf == ".csv" and len(csvs) < 60:
+                seen.add(sp)
+                csvs.append({"name": p.name, "path": sp, "size": p.stat().st_size})
+            elif suf == ".md" and len(specs) < 60:
+                seen.add(sp)
+                specs.append({"name": p.name, "path": sp, "size": p.stat().st_size})
+    return {"ok": True, "csvs": csvs, "specs": specs}
+
+
+def _proxy_app_request(handler, method: str, full_path: str):
+    # Path format: /apps/<repo>/<rest>
+    parts = full_path[len("/apps/"):].split("/", 1)
+    repo = safe_repo_name(parts[0])
+    rest = parts[1].lstrip("/") if len(parts) > 1 else ""
+    with _APPS_LOCK:
+        info = _RUNNING_APPS.get(repo)
+    if not info or not info.get("proc") or info["proc"].poll() is not None:
+        return handler._json({"ok": False, "error": f"App '{repo}' is not running"}, 502)
+    target = f"http://127.0.0.1:{info['port']}/{rest}"
+    body_bytes = None
+    if method == "POST":
+        length = int(handler.headers.get("Content-Length") or "0")
+        body_bytes = handler.rfile.read(length) if length > 0 else b""
+    req = _ureq.Request(target, data=body_bytes, method=method)
+    ct = handler.headers.get("Content-Type")
+    if ct:
+        req.add_header("Content-Type", ct)
+    try:
+        with _ureq.urlopen(req, timeout=20) as resp:
+            data = resp.read()
+            handler.send_response(resp.status)
+            handler.send_header("Content-Type", resp.headers.get("Content-Type", "application/octet-stream"))
+            handler.send_header("Content-Length", str(len(data)))
+            handler.end_headers()
+            handler.wfile.write(data)
+    except _uerr.HTTPError as he:
+        data = he.read()
+        handler.send_response(he.code)
+        handler.send_header("Content-Type", he.headers.get("Content-Type", "text/plain"))
+        handler.send_header("Content-Length", str(len(data)))
+        handler.end_headers()
+        handler.wfile.write(data)
+    except Exception as exc:
+        handler._json({"ok": False, "error": f"Proxy error: {exc}"}, 502)
 
 
 _TERM_BLOCKED_RE = re.compile(
