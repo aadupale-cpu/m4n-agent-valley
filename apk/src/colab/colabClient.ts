@@ -24,14 +24,27 @@ export interface ExecuteCodeResult {
  */
 export class ColabClient {
   private readonly auth: AuthClient;
-  private readonly gcpProjectId: string;
+  private gcpProjectId: string;
 
   constructor(opts: ColabClientOptions) {
     this.auth = opts.auth;
-    this.gcpProjectId = opts.gcpProjectId;
+    this.gcpProjectId = opts.gcpProjectId.trim();
+  }
+
+  setGcpProjectId(gcpProjectId: string): void {
+    this.gcpProjectId = gcpProjectId.trim();
+  }
+
+  getGcpProjectId(): string {
+    return this.gcpProjectId;
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    if (!this.gcpProjectId || this.gcpProjectId === 'your-gcp-project-id') {
+      throw new Error(
+        'Missing GCP Project ID. Open Cloud & OAuth Settings below and enter your Google Cloud Project ID.'
+      );
+    }
     const token = await this.auth.getAccessToken();
     const headers = new Headers(init.headers);
     headers.set('Authorization', `Bearer ${token}`);

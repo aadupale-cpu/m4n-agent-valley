@@ -1,15 +1,35 @@
 import type { WatchdogStatus } from '../colab/types';
 
+export interface CloudConfig {
+  gcpProjectId: string;
+  webClientId: string;
+  releaseBaseUrl: string;
+}
+
+export type OnboardingStepCallback = (
+  stepIndex: number,
+  state: 'running' | 'done' | 'error',
+  label?: string
+) => void;
+
 export interface ValleyNativeBridge {
   flavor: 'personal' | 'public';
-  launchOrRestart: () => Promise<void>;
+  isNative: boolean;
+  signIn: () => Promise<{ email: string | null }>;
+  launchOrRestart: () => Promise<string>;
+  autoProvisionAndLaunch: (
+    keys: Record<string, string>,
+    onStep?: OnboardingStepCallback
+  ) => Promise<string>;
   checkpointNow: () => Promise<void>;
   getWatchdogStatus: () => WatchdogStatus;
+  getCloudConfig: () => CloudConfig;
+  setCloudConfig: (next: Partial<CloudConfig>) => CloudConfig;
   signOut: () => Promise<void>;
 }
 
 /**
- * Exposes `window.ValleyNative` to valley_v16.html without modifying the core UI.
+ * Exposes `window.ValleyNative` to the launcher, onboarding wizard, and valley_v16.html.
  */
 export function mountValleyBridge(bridge: ValleyNativeBridge): void {
   (window as unknown as { ValleyNative?: ValleyNativeBridge }).ValleyNative = bridge;

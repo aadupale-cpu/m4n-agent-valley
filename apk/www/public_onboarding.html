@@ -84,14 +84,33 @@
     cursor: pointer;
     margin-top: 6px;
   }
+  .btn:disabled { opacity: 0.6; cursor: wait; }
   .btn-gold { background: linear-gradient(135deg, #d7a645, #a97821); color: #171512; }
   .btn-ghost { background: rgba(245,241,232,0.08); color: var(--washi); border: 1px solid var(--rim); }
+  details.cfg {
+    margin-top: 12px;
+    border: 1px solid var(--rim);
+    border-radius: 14px;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  details.cfg summary {
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    color: #e6c47a;
+    letter-spacing: 0.04em;
+    list-style: none;
+  }
+  details.cfg summary::-webkit-details-marker { display: none; }
+  .cfg-body { margin-top: 10px; }
   .stepper { margin-top: 14px; display: none; }
   .stepper.active { display: block; }
   .srow {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
     font-size: 12px;
     padding: 6px 0;
     border-bottom: 1px solid rgba(255,255,255,0.06);
@@ -100,18 +119,38 @@
   .srow.done { color: var(--jade); }
   .srow.running { color: #f3d28c; font-weight: 700; }
   .srow.error { color: #ff8a75; }
+  .status {
+    margin-top: 10px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #cbc2b4;
+    min-height: 16px;
+    word-break: break-word;
+  }
+  .status.err { color: #ff9f8d; }
   .note { font-size: 11px; color: #9c9385; margin-top: 12px; line-height: 1.4; }
 </style>
 </head>
 <body>
 <main class="wrap">
   <section class="card">
-    <div class="badge">Zero-Touch Release</div>
+    <div id="bridge-badge" class="badge">Zero-Touch Release</div>
     <h1>Agent Valley</h1>
     <p class="sub">No Drive folders, no GitHub clones, no Colab tabs. Sign in, paste your API key(s), tap Launch — the app sets up everything automatically.</p>
 
     <div class="step-title">1. Google Account</div>
     <button id="signin-btn" class="btn btn-ghost">Sign in with Google</button>
+
+    <details id="cfg-panel" class="cfg">
+      <summary>Google Cloud &amp; OAuth Settings</summary>
+      <div class="cfg-body">
+        <label for="gcp-project-id">GCP Project ID (x-goog-user-project)</label>
+        <input id="gcp-project-id" type="text" placeholder="your-gcp-project-id" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <label for="oauth-web-client-id">OAuth Web Client ID</label>
+        <input id="oauth-web-client-id" type="text" placeholder="123456789-xxx.apps.googleusercontent.com" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button id="save-cfg-btn" class="btn btn-ghost" style="margin-top:0;padding:9px 12px;font-size:12.5px;">Save Cloud Settings</button>
+      </div>
+    </details>
 
     <div class="step-title">2. Your API Keys (At Least 1 Required)</div>
     <label for="k-gemini">Gemini API Key</label>
@@ -124,6 +163,9 @@
     <input id="k-groq" type="password" placeholder="gsk_..." autocomplete="off">
 
     <button id="launch-btn" class="btn btn-gold">Auto-Setup &amp; Launch Valley</button>
+    <button id="preview-btn" class="btn btn-ghost">Open Bundled Valley Preview</button>
+
+    <div id="status-line" class="status"></div>
 
     <div id="stepper" class="stepper">
       <div class="srow" data-step="1"><span>1. GPU &amp; disk check</span><span>Wait</span></div>
@@ -138,16 +180,49 @@
     <div class="note">Keys stay strictly in memory &amp; never upload to Drive or GitHub. Free Colab runtimes idle out ~90 min (12h max); Pro+ supports up to 24h.</div>
   </section>
 </main>
+<script src="./valley-bridge.js"></script>
 <script>
   (function () {
     const stepper = document.getElementById('stepper');
     const signInBtn = document.getElementById('signin-btn');
+    const launchBtn = document.getElementById('launch-btn');
+    const statusEl = document.getElementById('status-line');
+    const badgeEl = document.getElementById('bridge-badge');
+    const cfgPanel = document.getElementById('cfg-panel');
+    const gcpInput = document.getElementById('gcp-project-id');
+    const webClientInput = document.getElementById('oauth-web-client-id');
+
+    function setStatus(msg, isError) {
+      statusEl.textContent = msg;
+      statusEl.classList.toggle('err', !!isError);
+    }
 
     function setStep(idx, state, label) {
       const row = stepper.querySelector(`[data-step="${idx}"]`);
       if (!row) return;
       row.className = `srow ${state}`;
       row.lastElementChild.textContent = label || state;
+    }
+
+    function syncCloudInputs() {
+      if (!window.ValleyNative) return;
+      const cfg = window.ValleyNative.getCloudConfig();
+      gcpInput.value = cfg.gcpProjectId || '';
+      webClientInput.value = cfg.webClientId || '';
+      if (!cfg.gcpProjectId || !cfg.webClientId) {
+        cfgPanel.open = true;
+      }
+      badgeEl.textContent = window.ValleyNative.isNative
+        ? 'Zero-Touch Release · Bridge Ready'
+        : 'Zero-Touch Release · Preview';
+    }
+
+    function saveCloudInputs() {
+      if (!window.ValleyNative) return;
+      window.ValleyNative.setCloudConfig({
+        gcpProjectId: gcpInput.value.trim(),
+        webClientId: webClientInput.value.trim(),
+      });
     }
 
     function collectKeys() {
@@ -160,27 +235,63 @@
       return Object.fromEntries(Object.entries(map).filter(([, v]) => v.length > 0));
     }
 
-    signInBtn.addEventListener('click', async () => {
-      if (!window.ValleyNative) {
-        signInBtn.textContent = 'Preview Mode (Sign-in runs inside APK)';
-        return;
-      }
-      await window.ValleyNative.launchOrRestart();
+    document.getElementById('save-cfg-btn').addEventListener('click', () => {
+      saveCloudInputs();
+      setStatus('Cloud & OAuth settings saved on device.');
     });
 
-    document.getElementById('launch-btn').addEventListener('click', async () => {
-      const keys = collectKeys();
-      if (Object.keys(keys).length === 0) {
-        alert('Paste at least 1 API key to launch Agent Valley.');
+    signInBtn.addEventListener('click', async () => {
+      if (!window.ValleyNative) {
+        setStatus('Native bridge failed to load. Reinstall the latest APK build.', true);
         return;
       }
-      stepper.classList.add('active');
-      if (window.ValleyNative && typeof window.ValleyNative.autoProvisionAndLaunch === 'function') {
-        await window.ValleyNative.autoProvisionAndLaunch(keys, setStep);
-      } else {
-        setStep(1, 'running', 'APK bridge required');
+      saveCloudInputs();
+      signInBtn.disabled = true;
+      setStatus('Opening Google Sign-In...');
+      try {
+        const res = await window.ValleyNative.signIn();
+        signInBtn.textContent = res.email ? `Signed in: ${res.email}` : 'Signed in with Google';
+        setStatus('Google account connected.');
+      } catch (err) {
+        const msg = err && err.message ? err.message : 'Google Sign-In failed.';
+        if (/Missing (OAuth|GCP)/i.test(msg)) cfgPanel.open = true;
+        setStatus(msg, true);
+      } finally {
+        signInBtn.disabled = false;
       }
     });
+
+    launchBtn.addEventListener('click', async () => {
+      const keys = collectKeys();
+      if (Object.keys(keys).length === 0) {
+        setStatus('Paste at least 1 API key to launch Agent Valley.', true);
+        return;
+      }
+      if (!window.ValleyNative) {
+        setStatus('Native bridge failed to load. Reinstall the latest APK build.', true);
+        return;
+      }
+      saveCloudInputs();
+      stepper.classList.add('active');
+      launchBtn.disabled = true;
+      setStatus('Provisioning your Colab runtime...');
+      try {
+        await window.ValleyNative.autoProvisionAndLaunch(keys, setStep);
+        setStatus('Agent Valley is live! Opening floating glass island...');
+      } catch (err) {
+        const msg = err && err.message ? err.message : 'Auto-setup failed.';
+        if (/Missing (OAuth|GCP)/i.test(msg)) cfgPanel.open = true;
+        setStatus(msg, true);
+      } finally {
+        launchBtn.disabled = false;
+      }
+    });
+
+    document.getElementById('preview-btn').addEventListener('click', () => {
+      window.location.href = './valley_v16.html';
+    });
+
+    syncCloudInputs();
   })();
 </script>
 </body>

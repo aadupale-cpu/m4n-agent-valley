@@ -4,6 +4,8 @@
   "private": true,
   "description": "Dual-edition Capacitor Android wrapper for m4n Agent Valley (Personal + GitHub Public Release).",
   "scripts": {
+    "build:bridge:personal": "node scripts/bundle_bridge.mjs personal",
+    "build:bridge:public": "node scripts/bundle_bridge.mjs public",
     "cap:sync:personal": "VALLEY_FLAVOR=personal npx cap sync android",
     "cap:sync:public": "VALLEY_FLAVOR=public npx cap sync android",
     "check:config": "node -e \"JSON.parse(require('fs').readFileSync('config/flavors.config.json','utf8')); console.log('flavors.config.json OK')\""
@@ -15,6 +17,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",
+    "esbuild": "^0.28.2",
     "typescript": "^5.6.3"
   }
 }

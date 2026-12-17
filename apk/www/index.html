@@ -16,13 +16,13 @@
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
-    height: 100%;
+    min-height: 100%;
     background: radial-gradient(circle at 25% 15%, #2b241d 0%, #11100e 65%);
     color: var(--washi);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   .shell {
-    min-height: 100%;
+    min-height: 100vh;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -61,6 +61,7 @@
     background: var(--gold);
   }
   .dot.ok { background: #3dd68c; }
+  .dot.err { background: #ff8a75; }
   h1 { margin: 0 0 8px 0; font-size: 24px; font-weight: 800; }
   p { margin: 0 0 18px 0; font-size: 13.5px; line-height: 1.5; color: #cfc7ba; }
   .btn {
@@ -75,6 +76,7 @@
     transition: transform 0.12s ease, opacity 0.12s ease;
   }
   .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.6; cursor: wait; }
   .btn-primary {
     background: linear-gradient(135deg, #d7a645, #a97821);
     color: #171512;
@@ -84,12 +86,46 @@
     color: var(--washi);
     border: 1px solid var(--rim);
   }
+  details.cfg {
+    margin-top: 6px;
+    margin-bottom: 10px;
+    border: 1px solid var(--rim);
+    border-radius: 14px;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  details.cfg summary {
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    color: #e6c47a;
+    letter-spacing: 0.04em;
+    list-style: none;
+  }
+  details.cfg summary::-webkit-details-marker { display: none; }
+  .cfg-body { margin-top: 10px; }
+  label { display: block; font-size: 11.5px; color: #cfc6b8; margin-bottom: 4px; }
+  input {
+    width: 100%;
+    padding: 9px 11px;
+    margin-bottom: 9px;
+    border-radius: 10px;
+    border: 1px solid var(--rim);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--washi);
+    font-size: 12.5px;
+    outline: none;
+  }
+  input:focus { border-color: var(--gold); }
   .status {
     margin-top: 10px;
     font-size: 12px;
+    line-height: 1.45;
     color: #b7ae9f;
     min-height: 18px;
+    word-break: break-word;
   }
+  .status.err { color: #ff9f8d; }
 </style>
 </head>
 <body>
@@ -100,34 +136,103 @@
       <p>Launch your headless Colab runtime, monitor health every 45s, and jump straight into the floating glass island.</p>
       <button id="launch-btn" class="btn btn-primary">Launch / Restart Valley</button>
       <button id="preview-btn" class="btn btn-ghost">Open Bundled Valley Preview</button>
+
+      <details id="cfg-panel" class="cfg">
+        <summary>Cloud &amp; OAuth Settings</summary>
+        <div class="cfg-body">
+          <label for="gcp-project-id">GCP Project ID (x-goog-user-project)</label>
+          <input id="gcp-project-id" type="text" placeholder="my-gcp-project-id" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <label for="oauth-web-client-id">OAuth Web Client ID</label>
+          <input id="oauth-web-client-id" type="text" placeholder="123456789-xxx.apps.googleusercontent.com" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <button id="save-cfg-btn" class="btn btn-ghost" style="margin-bottom:0;padding:9px 12px;font-size:12.5px;">Save Cloud Settings</button>
+        </div>
+      </details>
+
       <div id="status-line" class="status">Ready.</div>
     </section>
   </main>
+  <script src="./valley-bridge.js"></script>
   <script>
     (function () {
       const statusEl = document.getElementById('status-line');
       const dotEl = document.getElementById('wd-dot');
       const labelEl = document.getElementById('wd-label');
+      const launchBtn = document.getElementById('launch-btn');
+      const cfgPanel = document.getElementById('cfg-panel');
+      const gcpInput = document.getElementById('gcp-project-id');
+      const webClientInput = document.getElementById('oauth-web-client-id');
 
-      document.getElementById('launch-btn').addEventListener('click', async () => {
+      function setStatus(msg, isError) {
+        statusEl.textContent = msg;
+        statusEl.classList.toggle('err', !!isError);
+      }
+
+      function syncCloudInputs() {
+        if (!window.ValleyNative) return;
+        const cfg = window.ValleyNative.getCloudConfig();
+        gcpInput.value = cfg.gcpProjectId || '';
+        webClientInput.value = cfg.webClientId || '';
+        if (!cfg.gcpProjectId || !cfg.webClientId) {
+          cfgPanel.open = true;
+        }
+        dotEl.classList.add('ok');
+        labelEl.textContent = window.ValleyNative.isNative
+          ? 'Bridge Attached · Personal'
+          : 'Bridge Ready · Web Preview';
+      }
+
+      function saveCloudInputs() {
+        if (!window.ValleyNative) return;
+        window.ValleyNative.setCloudConfig({
+          gcpProjectId: gcpInput.value.trim(),
+          webClientId: webClientInput.value.trim(),
+        });
+      }
+
+      document.getElementById('save-cfg-btn').addEventListener('click', () => {
+        saveCloudInputs();
+        setStatus('Cloud & OAuth settings saved on device.');
+      });
+
+      window.addEventListener('valley-watchdog-status', (ev) => {
+        const s = ev.detail;
+        if (!s) return;
+        dotEl.classList.toggle('ok', !!s.healthy);
+        dotEl.classList.toggle('err', !s.healthy);
+        labelEl.textContent = s.healthy ? 'Live · Watchdog Active' : 'Watchdog Warning';
+        if (s.notice) setStatus(s.notice, !s.healthy);
+      });
+
+      launchBtn.addEventListener('click', async () => {
         if (!window.ValleyNative) {
-          statusEl.textContent = 'Native bridge not attached yet (run inside Capacitor APK build).';
+          setStatus('Native bridge failed to load. Reinstall the latest APK build.', true);
           return;
         }
-        statusEl.textContent = 'Connecting to Colab runtime...';
+        saveCloudInputs();
+        launchBtn.disabled = true;
+        setStatus('Signing in and connecting to Colab runtime...');
         try {
           await window.ValleyNative.launchOrRestart();
           dotEl.classList.add('ok');
+          dotEl.classList.remove('err');
           labelEl.textContent = 'Live · Watchdog Active';
-          statusEl.textContent = 'Runtime connected.';
+          setStatus('Runtime connected. Opening floating glass island...');
         } catch (err) {
-          statusEl.textContent = err && err.message ? err.message : 'Launch failed.';
+          dotEl.classList.remove('ok');
+          dotEl.classList.add('err');
+          const msg = err && err.message ? err.message : 'Launch failed.';
+          if (/Missing (OAuth|GCP)/i.test(msg)) cfgPanel.open = true;
+          setStatus(msg, true);
+        } finally {
+          launchBtn.disabled = false;
         }
       });
 
       document.getElementById('preview-btn').addEventListener('click', () => {
         window.location.href = './valley_v16.html';
       });
+
+      syncCloudInputs();
     })();
   </script>
 </body>

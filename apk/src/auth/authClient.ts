@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { GoogleSignIn } from '@capawesome/capacitor-google-sign-in';
 import type { FlavorConfig } from '../colab/types';
 
 export interface AuthSession {
@@ -13,53 +15,58 @@ export interface AuthClientOptions {
 }
 
 /**
- * Credential Manager OAuth wrapper for Capacitor.
+ * Credential Manager OAuth wrapper for Capacitor (@capawesome/capacitor-google-sign-in).
  * Keeps OAuth tokens strictly in memory (never written to localStorage).
  */
 export class AuthClient {
   private session: AuthSession | null = null;
   private readonly flavor: FlavorConfig;
-  private readonly webClientId: string;
+  private webClientId: string;
 
   constructor(opts: AuthClientOptions) {
     this.flavor = opts.flavor;
-    this.webClientId = opts.webClientId;
+    this.webClientId = opts.webClientId.trim();
+  }
+
+  setWebClientId(webClientId: string): void {
+    this.webClientId = webClientId.trim();
+  }
+
+  getWebClientId(): string {
+    return this.webClientId;
   }
 
   async signIn(): Promise<AuthSession> {
-    const cap = (window as unknown as {
-      Capacitor?: {
-        Plugins?: {
-          GoogleSignIn?: {
-            initialize: (cfg: { clientId: string; scopes: string[] }) => Promise<void>;
-            signIn: () => Promise<{ accessToken?: string; email?: string; expiresIn?: number }>;
-            signOut: () => Promise<void>;
-          };
-        };
-      };
-    }).Capacitor;
-
-    const plugin = cap?.Plugins?.GoogleSignIn;
-    if (!plugin) {
+    if (!Capacitor.isNativePlatform()) {
       throw new Error(
-        'Native GoogleSignIn plugin unavailable. Run inside the Capacitor Android build or provide a dev OAuth token via setDevToken().'
+        'Native Google Sign-In requires running inside the installed Android APK (or call setDevToken() in browser dev mode).'
       );
     }
 
-    await plugin.initialize({
+    if (!this.webClientId || this.webClientId.includes('your-web-client-id')) {
+      throw new Error(
+        'Missing OAuth Web Client ID. Open Cloud & OAuth Settings below and paste your Google Cloud Web Client ID (*.apps.googleusercontent.com).'
+      );
+    }
+
+    await GoogleSignIn.initialize({
       clientId: this.webClientId,
       scopes: this.flavor.oauthScopes,
     });
-    const res = await plugin.signIn();
+
+    const res = await GoogleSignIn.signIn();
     if (!res.accessToken) {
-      throw new Error('Google Sign-In completed without an access token.');
+      throw new Error(
+        'Google Sign-In succeeded without an OAuth access token. Ensure Colab/Drive scopes are enabled on your Google Cloud OAuth consent screen.'
+      );
     }
 
-    const ttlMs = ((res.expiresIn ?? 3300) - 120) * 1000;
+    // Access tokens typically live ~1 hour; proactively refresh before expiry.
+    const ttlMs = 50 * 60_000;
     this.session = {
       accessToken: res.accessToken,
       email: res.email ?? null,
-      expiresAtMs: Date.now() + Math.max(ttlMs, 60_000),
+      expiresAtMs: Date.now() + ttlMs,
       scopes: this.flavor.oauthScopes,
     };
     return this.session;
@@ -88,9 +95,8 @@ export class AuthClient {
 
   async signOut(): Promise<void> {
     this.session = null;
-    const cap = (window as unknown as {
-      Capacitor?: { Plugins?: { GoogleSignIn?: { signOut: () => Promise<void> } } };
-    }).Capacitor;
-    await cap?.Plugins?.GoogleSignIn?.signOut?.();
+    if (Capacitor.isNativePlatform()) {
+      await GoogleSignIn.signOut();
+    }
   }
 }
