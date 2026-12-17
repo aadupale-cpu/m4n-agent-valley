@@ -3,6 +3,9 @@
 ## v16.0.0 (2026-12-17) — Warm Sumi-e Precision & Dual-Edition APK Release Pack
 
 ### Frontend & UX (`factory/web/valley_v16.html`)
+- **Live Portrait ↔ Landscape OS Switching (Android APK & Desktop):** Portrait phones stay in the clean Mobile UI; rotating to Landscape (`>= 640px` wide) or opening on Desktop (`>= 901px`) live-switches seamlessly into **ValleyWM** (8 independent, resizable, draggable Windows 11-style app windows with 8-edge pointer resize, Snap Layouts, `@container` reflow, and full-width Taskbar).
+- **Miswiring Fixes (Android + Desktop):** Fixed the `e-MAI-l` substring bug where clicking **Chat Mai** opened the Gmail webhook instead of **Ink Mai · Overseer & Supervisor Chat** (`#v17InkMaiDrawer`), fixed dead **AutoSim Research Lab** (`research`) opening + live sync + adaptive Washi/Void styling, and wired all 6 island buildings to `ValleyWM`.
+- **Desktop-Only Macintosh OS View (`>= 901px`):** Full-screen live island wallpaper, slim frosted top menu bar (with live clock + Panel toggle), centered floating macOS Dock with smooth hover magnification, and draggable frosted-glass sidebar window with red/yellow/green traffic-light controls — mobile view (`<= 900px`) untouched and zero UI functions removed.
 - **Frosted Glassmorphism Island:** Converted 2.5D island slabs to translucent frosted glass (`blur(26px) saturate(190%)` UI tokens) while keeping character sprites 100% opaque.
 - **Symbolic Icon-Only UI:** Replaced noisy permanent text labels with bespoke inline Sumi-e & Kintsugi SVGs and hover + 420ms long-press tooltips.
 - **Clickable 2.5D Buildings:** Wired all 6 island buildings (`Archive Pagoda`, `Build Forge`, `Dispatch Torii`, `Auditor Tower`, `Research Beacon`, `Kintsugi Bridge`) directly to their tools.

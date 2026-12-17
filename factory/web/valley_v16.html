@@ -9710,14 +9710,17 @@ body[data-f1-season="winter"] { --f1-accent: #8ecae6; --f1-accent-glow: rgba(142
       return;
     }
     if (target === "chat-mai") {
-      if (!clickExistingTab(["ink mai", "chat mai", "mai"])) {
-        const drawer = $("rlab-drawer");
-        if (drawer) {
-          drawer.classList.add("open");
-          const tab = document.querySelector(".rlab-tab[data-rlab-tab='handover']");
-          if (tab) tab.click();
-        }
+      const maiDrawer = document.getElementById("v17InkMaiDrawer");
+      const maiBtn = document.getElementById("v17InkMaiBtn");
+      if (window.ValleyWM && window.ValleyWM.isActive && window.ValleyWM.isActive()) {
+        window.ValleyWM.open("chat-mai");
+        return;
       }
+      if (maiDrawer) {
+        maiDrawer.classList.toggle("open");
+        return;
+      }
+      if (maiBtn) { maiBtn.click(); return; }
       return;
     }
     if (target === "explorer") {
@@ -12096,6 +12099,19 @@ html[data-theme="void"] {
   ];
 
   function openBuildingAction(action) {
+    if (window.ValleyWM && window.ValleyWM.isActive && window.ValleyWM.isActive()) {
+      const bMap = {
+        explorer: "explorer", files: "explorer",
+        build: "build", "agent-os": "os", os: "os",
+        runs: "runs", research: "research",
+        core: "terminal", terminal: "terminal",
+        "chat-mai": "chat-mai"
+      };
+      if (bMap[action]) {
+        window.ValleyWM.open(bMap[action]);
+        return;
+      }
+    }
     if (action === "explorer") {
       const m = document.getElementById("f4-terminal-modal");
       if (m) {
@@ -12207,5 +12223,709 @@ html[data-theme="void"] {
   right: max(12px, env(safe-area-inset-right)) !important;
 }
 </style>
+
+
+
+
+
+
+<!-- VALLEY_WIN11_WM_START -->
+<style id="v16-win11-wm-css">
+  /* Strictly hidden in Mobile Portrait mode */
+  #vwm-layer, #vwm-tray-right { display: none; }
+
+  /* Active on Desktop (>=901px) AND Android/Tablet Landscape (>=640px wide) */
+  body.vwm-active-mode #vwm-layer { display: block !important; }
+  body.vwm-active-mode #vwm-tray-right { display: inline-flex !important; }
+
+  @media (min-width: 901px), (orientation: landscape) and (min-width: 640px) {
+    html, html[data-theme="washi"], html[data-theme="light"] {
+      --vwm-bar-bg: rgba(247, 244, 237, 0.82);
+      --vwm-bar-border: rgba(28, 25, 23, 0.12);
+      --vwm-ink: #1c1917;
+      --vwm-muted: #5c554c;
+      --vwm-hover: rgba(28, 25, 23, 0.08);
+      --vwm-win-bg: rgba(251, 249, 244, 0.94);
+      --vwm-win-head: rgba(242, 237, 227, 0.92);
+      --vwm-win-border: rgba(28, 25, 23, 0.16);
+      --vwm-win-active-border: rgba(196, 145, 47, 0.65);
+      --vwm-shadow: 0 18px 50px rgba(28, 25, 23, 0.22), 0 2px 8px rgba(28, 25, 23, 0.08);
+      --vwm-shadow-active: 0 26px 70px rgba(28, 25, 23, 0.30), 0 0 0 1px rgba(196, 145, 47, 0.35);
+      --vwm-accent: #c4912f;
+    }
+    html[data-theme="void"], html[data-theme="dark"] {
+      --vwm-bar-bg: rgba(18, 17, 15, 0.84);
+      --vwm-bar-border: rgba(245, 241, 232, 0.14);
+      --vwm-ink: #f5f1e8;
+      --vwm-muted: rgba(245, 241, 232, 0.72);
+      --vwm-hover: rgba(245, 241, 232, 0.12);
+      --vwm-win-bg: rgba(22, 20, 17, 0.94);
+      --vwm-win-head: rgba(30, 27, 23, 0.95);
+      --vwm-win-border: rgba(245, 241, 232, 0.18);
+      --vwm-win-active-border: rgba(212, 166, 74, 0.70);
+      --vwm-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
+      --vwm-shadow-active: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(212, 166, 74, 0.40);
+      --vwm-accent: #d4a64a;
+    }
+
+    body.vwm-active-mode #appShell {
+      display: block !important;
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      overflow: hidden !important;
+    }
+    body.vwm-active-mode #stagePane {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      padding: 36px 0 46px 0 !important;
+      flex: none !important;
+    }
+    body.vwm-active-mode #appShell > aside.sidebar-pane {
+      display: none !important;
+    }
+    body.vwm-active-mode #f4-terminal-modal,
+    body.vwm-active-mode #f3-research-modal {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    /* Slim top bar */
+    body.vwm-active-mode .stage-hud-top {
+      position: fixed !important;
+      top: 0 !important; left: 0 !important; right: 0 !important;
+      height: 36px !important; min-height: 36px !important;
+      padding: 0 12px !important;
+      display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
+      align-items: center !important; justify-content: flex-start !important; gap: 4px !important;
+      z-index: 9980 !important;
+      background: var(--vwm-bar-bg) !important; color: var(--vwm-ink) !important;
+      backdrop-filter: blur(26px) saturate(185%) !important; -webkit-backdrop-filter: blur(26px) saturate(185%) !important;
+      border-bottom: 1px solid var(--vwm-bar-border) !important; box-shadow: none !important;
+      overflow-x: auto !important; overflow-y: hidden !important; scrollbar-width: none !important;
+    }
+    body.vwm-active-mode .stage-hud-top::-webkit-scrollbar { display: none !important; }
+    body.vwm-active-mode .stage-hud-top .hud-cluster {
+      display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 2px !important; max-width: none !important;
+    }
+    body.vwm-active-mode .stage-hud-top .hud-bar,
+    body.vwm-active-mode .stage-hud-top .hud-mini-btn,
+    body.vwm-active-mode .stage-hud-top .hud-pill-btn {
+      background: transparent !important; border: 0 !important; box-shadow: none !important;
+      color: var(--vwm-ink) !important; height: 26px !important; padding: 0 8px !important;
+      border-radius: 6px !important; font-size: 12px !important; font-weight: 600 !important; flex-shrink: 0 !important;
+    }
+    body.vwm-active-mode .stage-hud-top .hud-mini-btn:hover,
+    body.vwm-active-mode .stage-hud-top .hud-pill-btn:hover,
+    body.vwm-active-mode .stage-hud-top .hud-bar button:hover { background: var(--vwm-hover) !important; }
+    body.vwm-active-mode .stage-hud-top .status-badge,
+    body.vwm-active-mode .stage-hud-top .hud-pill-select {
+      background: var(--vwm-hover) !important; border: 1px solid var(--vwm-bar-border) !important;
+      color: var(--vwm-ink) !important; height: 22px !important; line-height: 20px !important;
+      padding: 0 8px !important; border-radius: 999px !important; font-size: 11px !important; box-shadow: none !important;
+    }
+    body.vwm-active-mode .stage-hud-top .brand-title { color: var(--vwm-ink) !important; font-size: 12.5px !important; font-weight: 700 !important; }
+    body.vwm-active-mode .stage-hud-top svg { stroke: currentColor !important; }
+
+    body.vwm-active-mode #f1-progress-stack {
+      top: 44px !important; left: 12px !important; right: auto !important; max-width: 300px !important; z-index: 9975 !important;
+    }
+
+    /* Tools flyout (#v16LayoutBar) */
+    body.vwm-active-mode #v16LayoutBar {
+      position: fixed !important; bottom: 52px !important; right: 12px !important; left: auto !important; top: auto !important;
+      transform: none !important; width: 216px !important; padding: 6px !important;
+      display: none !important; flex-direction: column !important; gap: 3px !important;
+      border-radius: 10px !important; background: var(--vwm-win-bg) !important; border: 1px solid var(--vwm-win-border) !important;
+      backdrop-filter: blur(28px) saturate(190%) !important; box-shadow: var(--vwm-shadow-active) !important; z-index: 10050 !important;
+    }
+    body.vwm-active-mode.vwm-tools-open #v16LayoutBar { display: flex !important; }
+    body.vwm-active-mode #v16LayoutBar button {
+      width: 100% !important; justify-content: flex-start !important; text-align: left !important;
+      padding: 7px 10px !important; border-radius: 6px !important; border: 0 !important;
+      background: transparent !important; color: var(--vwm-ink) !important; font-size: 12px !important;
+    }
+    body.vwm-active-mode #v16LayoutBar button:hover { background: var(--vwm-hover) !important; }
+    body.vwm-active-mode #v16LayoutBar button.warn { color: #c84b31 !important; }
+
+    /* Multi-Window Layer */
+    #vwm-layer {
+      position: fixed !important;
+      top: 36px !important; left: 0 !important; right: 0 !important; bottom: 46px !important;
+      pointer-events: none !important; z-index: 9985 !important; overflow: hidden !important;
+    }
+    .vwm-window {
+      position: absolute !important; pointer-events: auto !important;
+      display: flex !important; flex-direction: column !important;
+      border-radius: 10px !important; border: 1px solid var(--vwm-win-border) !important;
+      background: var(--vwm-win-bg) !important; color: var(--vwm-ink) !important;
+      backdrop-filter: blur(28px) saturate(185%) !important; -webkit-backdrop-filter: blur(28px) saturate(185%) !important;
+      box-shadow: var(--vwm-shadow) !important; overflow: hidden !important; box-sizing: border-box !important;
+      min-width: 280px !important; min-height: 190px !important;
+      touch-action: none;
+    }
+    .vwm-window.vwm-active { border-color: var(--vwm-win-active-border) !important; box-shadow: var(--vwm-shadow-active) !important; }
+    .vwm-window.vwm-hidden, .vwm-window.vwm-minimized { display: none !important; }
+    .vwm-window.vwm-maximized { border-radius: 0 !important; }
+
+    .vwm-titlebar {
+      height: 34px; min-height: 34px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 0 0 12px; background: var(--vwm-win-head); border-bottom: 1px solid var(--vwm-bar-border);
+      cursor: grab; user-select: none; flex-shrink: 0; touch-action: none;
+    }
+    .vwm-titlebar:active { cursor: grabbing; }
+    .vwm-title-left { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--vwm-ink); }
+    .vwm-title-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--vwm-accent); flex-shrink: 0; }
+    .vwm-title-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vwm-controls { display: inline-flex; align-items: stretch; height: 100%; flex-shrink: 0; position: relative; }
+    .vwm-ctrl-btn {
+      width: 40px; height: 100%; border: 0; background: transparent; color: var(--vwm-ink);
+      font-size: 13px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .vwm-ctrl-btn:hover { background: var(--vwm-hover); }
+    .vwm-ctrl-close:hover { background: #c42b1c !important; color: #ffffff !important; }
+
+    .vwm-snap-pop {
+      position: absolute; top: 34px; right: 34px; width: 172px; padding: 8px; border-radius: 10px;
+      background: var(--vwm-win-bg); border: 1px solid var(--vwm-win-border); box-shadow: var(--vwm-shadow-active);
+      display: none; grid-template-columns: repeat(2, 1fr); gap: 6px; z-index: 30;
+    }
+    .vwm-snap-wrap:hover .vwm-snap-pop, .vwm-snap-pop:hover { display: grid; }
+    .vwm-snap-btn {
+      border: 1px solid var(--vwm-bar-border); background: var(--vwm-hover); color: var(--vwm-ink);
+      border-radius: 6px; padding: 6px 4px; font-size: 10.5px; font-weight: 600; cursor: pointer; text-align: center;
+    }
+    .vwm-snap-btn:hover { background: var(--vwm-accent); color: #171512; border-color: var(--vwm-accent); }
+
+    .vwm-body {
+      flex: 1 1 0% !important; min-height: 0 !important; width: 100% !important;
+      overflow: auto !important; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;
+      box-sizing: border-box !important; container-type: inline-size; container-name: winbody;
+      padding: 10px 12px 24px 12px; scrollbar-width: thin; scrollbar-color: rgba(196, 145, 47, 0.45) transparent;
+    }
+    .vwm-body::-webkit-scrollbar { width: 7px; height: 7px; }
+    .vwm-body::-webkit-scrollbar-thumb { background: rgba(196, 145, 47, 0.45); border-radius: 999px; }
+
+    .vwm-body .os-panel {
+      display: block !important; position: static !important; width: 100% !important;
+      height: auto !important; overflow: visible !important; padding: 0 0 28px 0 !important; box-sizing: border-box !important;
+    }
+    .vwm-body .f4-explorer, .vwm-body .f4-editor-pane, .vwm-body .f4-term-col, .vwm-body .f3-shell {
+      display: flex !important; flex-direction: column !important; width: 100% !important;
+      min-height: 100% !important; border: 0 !important; box-sizing: border-box !important;
+    }
+    .vwm-body .f4-term-col textarea, .vwm-body .f4-editor-pane textarea { min-height: 180px !important; flex: 1 1 auto !important; }
+    .vwm-exp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 8px 0; margin-bottom: 8px; border-bottom: 1px solid var(--vwm-bar-border); }
+
+    .vwm-body #v17InkMaiDrawer {
+      display: flex !important; position: static !important; inset: auto !important;
+      width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important;
+      min-height: 260px !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: transparent !important;
+    }
+    .vwm-body #v17InkMaiDrawer #v17InkMaiClose { display: none !important; }
+
+    .vwm-body .f3-shell {
+      background: transparent !important; color: var(--vwm-ink) !important; border: 0 !important; box-shadow: none !important;
+      padding: 4px 2px !important; width: 100% !important; gap: 12px !important;
+    }
+    .vwm-body .f3-shell strong, .vwm-body .f3-shell .rlab-label { color: var(--vwm-ink) !important; }
+    .vwm-body .f3-shell .f3-card {
+      background: var(--vwm-win-head) !important; border: 1px solid var(--vwm-bar-border) !important;
+      border-radius: 12px !important; padding: 12px !important; color: var(--vwm-ink) !important;
+    }
+    .vwm-body .f3-shell input, .vwm-body .f3-shell select, .vwm-body .f3-shell textarea {
+      background: var(--vwm-win-bg) !important; color: var(--vwm-ink) !important;
+      border: 1px solid var(--vwm-bar-border) !important; border-radius: 8px !important;
+    }
+    .vwm-body .f3-shell .rlab-btn { border-radius: 8px !important; font-weight: 600 !important; cursor: pointer !important; }
+    .vwm-body .f3-shell .rlab-btn.sec {
+      background: var(--vwm-win-bg) !important; color: var(--vwm-ink) !important; border: 1px solid var(--vwm-bar-border) !important;
+    }
+
+    @container winbody (max-width: 520px) {
+      .f3-grid, .rlab-grid2, .status-grid { grid-template-columns: 1fr !important; }
+      .pipeline-stepper { flex-wrap: wrap !important; gap: 4px !important; }
+    }
+
+    .vwm-rz { position: absolute; z-index: 25; touch-action: none; }
+    .vwm-rz-n  { top: -4px; left: 12px; right: 12px; height: 9px; cursor: ns-resize; }
+    .vwm-rz-s  { bottom: -4px; left: 12px; right: 12px; height: 9px; cursor: ns-resize; }
+    .vwm-rz-e  { right: -4px; top: 12px; bottom: 12px; width: 9px; cursor: ew-resize; }
+    .vwm-rz-w  { left: -4px; top: 12px; bottom: 12px; width: 9px; cursor: ew-resize; }
+    .vwm-rz-nw { top: -4px; left: -4px; width: 16px; height: 16px; cursor: nwse-resize; }
+    .vwm-rz-ne { top: -4px; right: -4px; width: 16px; height: 16px; cursor: nesw-resize; }
+    .vwm-rz-sw { bottom: -4px; left: -4px; width: 16px; height: 16px; cursor: nesw-resize; }
+    .vwm-rz-se { bottom: -4px; right: -4px; width: 16px; height: 16px; cursor: nwse-resize; }
+
+    /* Full-Width Windows 11 Taskbar */
+    body.vwm-active-mode #f1-taskbar {
+      position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+      transform: none !important; width: 100vw !important; max-width: 100vw !important;
+      height: 46px !important; min-height: 46px !important; padding: 0 12px !important;
+      border-radius: 0 !important; border: 0 !important; border-top: 1px solid var(--vwm-bar-border) !important;
+      background: var(--vwm-bar-bg) !important; backdrop-filter: blur(28px) saturate(190%) !important;
+      -webkit-backdrop-filter: blur(28px) saturate(190%) !important; box-shadow: none !important;
+      display: flex !important; align-items: center !important; justify-content: center !important;
+      gap: 4px !important; z-index: 10020 !important; overflow: visible !important;
+    }
+    body.vwm-active-mode #f1-taskbar .f1-dock-btn {
+      position: relative !important; flex: 0 0 38px !important; width: 38px !important; height: 36px !important;
+      min-width: 38px !important; min-height: 36px !important; max-width: 38px !important; max-height: 36px !important;
+      padding: 0 !important; border-radius: 8px !important; border: 1px solid transparent !important;
+      background: transparent !important; color: var(--vwm-ink) !important;
+      display: inline-flex !important; align-items: center !important; justify-content: center !important; cursor: pointer !important;
+    }
+    body.vwm-active-mode #f1-taskbar .f1-dock-btn svg { width: 19px !important; height: 19px !important; stroke: currentColor !important; }
+    body.vwm-active-mode #f1-taskbar .f1-dock-btn:hover { background: var(--vwm-hover) !important; transform: none !important; }
+    body.vwm-active-mode #f1-taskbar .f1-dock-btn.vwm-running::after {
+      content: ""; position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
+      width: 8px; height: 3px; border-radius: 999px; background: var(--vwm-muted);
+    }
+    body.vwm-active-mode #f1-taskbar .f1-dock-btn.vwm-focused { background: var(--vwm-hover) !important; }
+    body.vwm-active-mode #f1-taskbar .f1-dock-btn.vwm-focused::after { width: 18px !important; background: var(--vwm-accent) !important; }
+
+    #vwm-tray-right {
+      align-items: center; gap: 4px; position: fixed; right: 10px; bottom: 0; height: 46px; z-index: 10025; color: var(--vwm-ink);
+    }
+    .vwm-tray-btn {
+      border: 0; background: transparent; color: var(--vwm-ink); font-size: 11px; font-weight: 600;
+      padding: 5px 8px; border-radius: 6px; cursor: pointer;
+    }
+    .vwm-tray-btn:hover { background: var(--vwm-hover); }
+    #vwm-clock-box {
+      display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15;
+      font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 3px 5px; user-select: none;
+    }
+    #vwm-clock-date { font-size: 9.5px; opacity: 0.78; font-weight: 500; }
+  }
+</style>
+
+<script id="v16-win11-wm-script">
+(function () {
+  const MQ = window.matchMedia('(min-width: 901px), (orientation: landscape) and (min-width: 640px)');
+  const STORAGE_KEY = 'valley_wm_state_v12';
+  let zTop = 100;
+  let activeId = null;
+  let wmActive = false;
+
+  const layer = document.createElement('div');
+  layer.id = 'vwm-layer';
+  document.body.appendChild(layer);
+
+  const tray = document.createElement('div');
+  tray.id = 'vwm-tray-right';
+  tray.innerHTML = [
+    '<button type="button" class="vwm-tray-btn" id="vwm-tools-btn" title="Quick layout & inspector tools">Tools</button>',
+    '<button type="button" class="vwm-tray-btn" id="vwm-reset-btn" title="Reset all window positions">Reset</button>',
+    '<div id="vwm-clock-box"><span id="vwm-clock-time"></span><span id="vwm-clock-date"></span></div>'
+  ].join('');
+  document.body.appendChild(tray);
+
+  const tickClock = () => {
+    try {
+      const now = new Date();
+      const tEl = document.getElementById('vwm-clock-time');
+      const dEl = document.getElementById('vwm-clock-date');
+      if (tEl) tEl.textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      if (dEl) dEl.textContent = now.toLocaleDateString();
+    } catch (e) {}
+  };
+  tickClock();
+  setInterval(tickClock, 30000);
+
+  const toolsBtn = document.getElementById('vwm-tools-btn');
+  if (toolsBtn) {
+    toolsBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.body.classList.toggle('vwm-tools-open');
+    });
+  }
+  document.addEventListener('click', (e) => {
+    if (!document.body.classList.contains('vwm-tools-open')) return;
+    if (e.target.closest('#v16LayoutBar') || e.target.closest('#vwm-tools-btn')) return;
+    document.body.classList.remove('vwm-tools-open');
+  });
+
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  const persist = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch (e) {} };
+
+  const clampRect = (r) => {
+    const W = Math.max(320, window.innerWidth);
+    const H = Math.max(220, window.innerHeight - 82);
+    const w = Math.max(280, Math.min(r.w, W - 12));
+    const h = Math.max(190, Math.min(r.h, H - 10));
+    const x = Math.max(6, Math.min(r.x, W - w - 6));
+    const y = Math.max(4, Math.min(r.y, H - h - 4));
+    return { x, y, w, h };
+  };
+
+  // Remember original mobile home parents so Portrait <-> Landscape rotation is 100% lossless!
+  const homeBookmarks = new Map();
+  function rememberHome(el) {
+    if (!el || homeBookmarks.has(el)) return;
+    const anchor = document.createComment('vwm-home');
+    if (el.parentNode) el.parentNode.insertBefore(anchor, el);
+    homeBookmarks.set(el, anchor);
+  }
+  function restoreAllHomes() {
+    homeBookmarks.forEach((anchor, el) => {
+      if (anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
+    });
+  }
+
+  const windows = new Map();
+  const mapNav = {
+    build: 'build', runs: 'runs', 'agent-os': 'os',
+    explorer: 'explorer', core: 'terminal', research: 'research', 'chat-mai': 'chat-mai'
+  };
+
+  function syncTaskbarIndicators() {
+    document.querySelectorAll('#f1-taskbar .f1-dock-btn').forEach((btn) => {
+      const wid = mapNav[(btn.dataset.f1Nav || '').toLowerCase()];
+      const w = wid ? windows.get(wid) : null;
+      btn.classList.toggle('vwm-running', !!(wmActive && w && w.open));
+      btn.classList.toggle('vwm-focused', !!(wmActive && w && w.open && !w.minimized && activeId === wid));
+    });
+  }
+
+  function focusWindow(id) {
+    if (!wmActive) return;
+    const w = windows.get(id);
+    if (!w) return;
+    w.open = true;
+    w.minimized = false;
+    w.el.classList.remove('vwm-hidden', 'vwm-minimized');
+    zTop += 1;
+    w.el.style.zIndex = String(zTop);
+    activeId = id;
+    windows.forEach((other, oid) => other.el.classList.toggle('vwm-active', oid === id));
+    if (id === 'research') {
+      const rlab = document.getElementById('rlab-drawer');
+      if (rlab) rlab.classList.remove('open');
+      const sb = document.getElementById('f3-sync-btn');
+      if (sb) setTimeout(() => sb.click(), 60);
+    }
+    if (id === 'explorer') {
+      const rb = document.getElementById('f4-refresh-btn');
+      if (rb) setTimeout(() => rb.click(), 60);
+    }
+    syncTaskbarIndicators();
+  }
+
+  function applyRect(w, r) {
+    const c = clampRect(r);
+    w.rect = c;
+    w.el.style.left = c.x + 'px';
+    w.el.style.top = c.y + 'px';
+    w.el.style.width = c.w + 'px';
+    w.el.style.height = c.h + 'px';
+    saved[w.id] = { ...c };
+    persist();
+  }
+
+  function snapWindow(w, mode) {
+    const W = window.innerWidth, H = window.innerHeight - 82;
+    w.maximized = (mode === 'full');
+    w.el.classList.toggle('vwm-maximized', w.maximized);
+    const map = {
+      left:  { x: 6, y: 4, w: Math.floor(W / 2) - 9, h: H - 8 },
+      right: { x: Math.floor(W / 2) + 3, y: 4, w: Math.floor(W / 2) - 9, h: H - 8 },
+      tl:    { x: 6, y: 4, w: Math.floor(W / 2) - 9, h: Math.floor(H / 2) - 6 },
+      tr:    { x: Math.floor(W / 2) + 3, y: 4, w: Math.floor(W / 2) - 9, h: Math.floor(H / 2) - 6 },
+      bl:    { x: 6, y: Math.floor(H / 2) + 2, w: Math.floor(W / 2) - 9, h: Math.floor(H / 2) - 6 },
+      br:    { x: Math.floor(W / 2) + 3, y: Math.floor(H / 2) + 2, w: Math.floor(W / 2) - 9, h: Math.floor(H / 2) - 6 },
+      full:  { x: 0, y: 0, w: W, h: H },
+    };
+    const target = map[mode];
+    if (!target) return;
+    if (mode === 'full') {
+      w.prevRect = { ...w.rect };
+      w.el.style.left = '0px'; w.el.style.top = '0px'; w.el.style.width = W + 'px'; w.el.style.height = H + 'px';
+    } else {
+      applyRect(w, target);
+    }
+    focusWindow(w.id);
+  }
+
+  function createWindow(def) {
+    const el = document.createElement('section');
+    el.className = 'vwm-window vwm-hidden';
+    el.dataset.vwmId = def.id;
+    el.innerHTML = [
+      '<div class="vwm-titlebar">',
+      '  <div class="vwm-title-left"><span class="vwm-title-dot"></span><span class="vwm-title-text"></span></div>',
+      '  <div class="vwm-controls">',
+      '    <button type="button" class="vwm-ctrl-btn vwm-ctrl-min" title="Minimize">&#8212;</button>',
+      '    <div class="vwm-snap-wrap" style="position:relative;display:inline-flex;height:100%;">',
+      '      <button type="button" class="vwm-ctrl-btn vwm-ctrl-max" title="Maximize / Snap">&#9723;</button>',
+      '      <div class="vwm-snap-pop">',
+      '        <button type="button" class="vwm-snap-btn" data-snap="left">Left 50%</button>',
+      '        <button type="button" class="vwm-snap-btn" data-snap="right">Right 50%</button>',
+      '        <button type="button" class="vwm-snap-btn" data-snap="tl">Top Left</button>',
+      '        <button type="button" class="vwm-snap-btn" data-snap="tr">Top Right</button>',
+      '        <button type="button" class="vwm-snap-btn" data-snap="bl">Bot Left</button>',
+      '        <button type="button" class="vwm-snap-btn" data-snap="br">Bot Right</button>',
+      '      </div>',
+      '    </div>',
+      '    <button type="button" class="vwm-ctrl-btn vwm-ctrl-close" title="Close">&times;</button>',
+      '  </div>',
+      '</div>',
+      '<div class="vwm-body"></div>',
+      '<div class="vwm-rz vwm-rz-n" data-dir="n"></div><div class="vwm-rz vwm-rz-s" data-dir="s"></div>',
+      '<div class="vwm-rz vwm-rz-e" data-dir="e"></div><div class="vwm-rz vwm-rz-w" data-dir="w"></div>',
+      '<div class="vwm-rz vwm-rz-nw" data-dir="nw"></div><div class="vwm-rz vwm-rz-ne" data-dir="ne"></div>',
+      '<div class="vwm-rz vwm-rz-sw" data-dir="sw"></div><div class="vwm-rz vwm-rz-se" data-dir="se"></div>',
+    ].join('');
+    el.querySelector('.vwm-title-text').textContent = def.title;
+    layer.appendChild(el);
+
+    const initRect = clampRect(saved[def.id] || def.defaultRect);
+    const winObj = {
+      id: def.id, title: def.title, el, body: el.querySelector('.vwm-body'),
+      rect: initRect, defaultRect: def.defaultRect, mountFn: def.mount,
+      prevRect: null, open: false, minimized: false, maximized: false,
+    };
+    el.style.left = initRect.x + 'px'; el.style.top = initRect.y + 'px';
+    el.style.width = initRect.w + 'px'; el.style.height = initRect.h + 'px';
+
+    el.addEventListener('pointerdown', () => focusWindow(def.id));
+    el.querySelector('.vwm-ctrl-min').addEventListener('click', (e) => {
+      e.stopPropagation(); winObj.minimized = true; el.classList.add('vwm-minimized');
+      if (activeId === def.id) activeId = null; syncTaskbarIndicators();
+    });
+    el.querySelector('.vwm-ctrl-close').addEventListener('click', (e) => {
+      e.stopPropagation(); winObj.open = false; winObj.minimized = false; el.classList.add('vwm-hidden');
+      if (activeId === def.id) activeId = null; syncTaskbarIndicators();
+    });
+    const toggleMax = () => {
+      if (winObj.maximized) {
+        winObj.maximized = false; el.classList.remove('vwm-maximized');
+        applyRect(winObj, winObj.prevRect || winObj.defaultRect);
+      } else { snapWindow(winObj, 'full'); }
+    };
+    el.querySelector('.vwm-ctrl-max').addEventListener('click', (e) => { e.stopPropagation(); toggleMax(); });
+    el.querySelectorAll('.vwm-snap-btn').forEach((sb) => {
+      sb.addEventListener('click', (e) => { e.stopPropagation(); snapWindow(winObj, sb.dataset.snap); });
+    });
+
+    const tb = el.querySelector('.vwm-titlebar');
+    tb.addEventListener('dblclick', (e) => { if (!e.target.closest('.vwm-controls')) toggleMax(); });
+    tb.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.vwm-controls')) return;
+      focusWindow(def.id);
+      if (winObj.maximized) {
+        winObj.maximized = false; el.classList.remove('vwm-maximized');
+        const restored = winObj.prevRect || winObj.defaultRect;
+        applyRect(winObj, { ...restored, x: Math.max(6, e.clientX - restored.w / 2), y: 4 });
+      }
+      const startX = e.clientX, startY = e.clientY, orig = { ...winObj.rect };
+      tb.setPointerCapture(e.pointerId);
+      const onMove = (ev) => applyRect(winObj, { ...orig, x: orig.x + (ev.clientX - startX), y: orig.y + (ev.clientY - startY) });
+      const onUp = () => { tb.removeEventListener('pointermove', onMove); tb.removeEventListener('pointerup', onUp); };
+      tb.addEventListener('pointermove', onMove); tb.addEventListener('pointerup', onUp);
+    });
+
+    el.querySelectorAll('.vwm-rz').forEach((handle) => {
+      handle.addEventListener('pointerdown', (e) => {
+        e.stopPropagation(); focusWindow(def.id);
+        winObj.maximized = false; el.classList.remove('vwm-maximized');
+        const dir = handle.dataset.dir, startX = e.clientX, startY = e.clientY, orig = { ...winObj.rect };
+        handle.setPointerCapture(e.pointerId);
+        const onMove = (ev) => {
+          const dx = ev.clientX - startX, dy = ev.clientY - startY;
+          let { x, y, w, h } = orig;
+          if (dir.includes('e')) w = orig.w + dx;
+          if (dir.includes('s')) h = orig.h + dy;
+          if (dir.includes('w')) { w = orig.w - dx; x = orig.x + (orig.w - Math.max(280, w)); }
+          if (dir.includes('n')) { h = orig.h - dy; y = orig.y + (orig.h - Math.max(190, h)); }
+          applyRect(winObj, { x, y, w, h });
+        };
+        const onUp = () => { handle.removeEventListener('pointermove', onMove); handle.removeEventListener('pointerup', onUp); };
+        handle.addEventListener('pointermove', onMove); handle.addEventListener('pointerup', onUp);
+      });
+    });
+
+    windows.set(def.id, winObj);
+    return winObj;
+  }
+
+  // Register all 8 app window definitions once
+  const defs = [
+    {
+      id: 'build', title: 'Build & Foreman',
+      defaultRect: { x: 18, y: 12, w: 500, h: 480 },
+      mount: (body) => {
+        const s = document.getElementById('pipelineStepper');
+        const p = document.getElementById('panel-build');
+        if (s) { rememberHome(s); body.appendChild(s); }
+        if (p) { rememberHome(p); body.appendChild(p); }
+      }
+    },
+    {
+      id: 'runs', title: 'Runs & Gates',
+      defaultRect: { x: 52, y: 24, w: 480, h: 440 },
+      mount: (body) => { const p = document.getElementById('panel-runs'); if (p) { rememberHome(p); body.appendChild(p); } }
+    },
+    {
+      id: 'os', title: 'Agent OS',
+      defaultRect: { x: 84, y: 36, w: 500, h: 440 },
+      mount: (body) => { const p = document.getElementById('panel-os'); if (p) { rememberHome(p); body.appendChild(p); } }
+    },
+    {
+      id: 'explorer', title: 'File Explorer',
+      defaultRect: { x: 24, y: 16, w: 420, h: 460 },
+      mount: (body) => {
+        const exp = document.querySelector('#f4-terminal-modal .f4-explorer') || document.querySelector('.f4-explorer');
+        if (!exp) return;
+        let bar = body.querySelector('.vwm-exp-toolbar');
+        if (!bar) { bar = document.createElement('div'); bar.className = 'vwm-exp-toolbar'; body.appendChild(bar); }
+        ['f4-scope', 'f4-repo', 'f4-newfile-btn', 'f4-refresh-btn'].forEach((cid) => {
+          const el = document.getElementById(cid);
+          if (el) { rememberHome(el); bar.appendChild(el); }
+        });
+        rememberHome(exp); body.appendChild(exp);
+      }
+    },
+    {
+      id: 'editor', title: 'Code Editor',
+      defaultRect: { x: 320, y: 16, w: 500, h: 460 },
+      mount: (body) => {
+        const ed = document.querySelector('#f4-terminal-modal .f4-editor-pane') || document.querySelector('.f4-editor-pane');
+        if (ed) { rememberHome(ed); body.appendChild(ed); }
+      }
+    },
+    {
+      id: 'terminal', title: 'Core Terminal',
+      defaultRect: { x: 360, y: 38, w: 520, h: 420 },
+      mount: (body) => {
+        const tm = document.querySelector('#f4-terminal-modal .f4-term-col') || document.querySelector('.f4-term-col');
+        if (tm) { rememberHome(tm); body.appendChild(tm); }
+      }
+    },
+    {
+      id: 'research', title: 'AutoSim Research Lab',
+      defaultRect: { x: 48, y: 16, w: 700, h: 480 },
+      mount: (body) => {
+        const sh = document.querySelector('#f3-research-modal .f3-shell') || document.querySelector('.f3-shell');
+        if (sh) { rememberHome(sh); body.appendChild(sh); }
+      }
+    },
+    {
+      id: 'chat-mai', title: 'Ink Mai · Overseer & Supervisor Chat',
+      defaultRect: { x: 260, y: 16, w: 440, h: 480 },
+      mount: (body) => {
+        const mai = document.getElementById('v17InkMaiDrawer');
+        if (mai) { rememberHome(mai); mai.classList.add('open'); body.appendChild(mai); }
+      }
+    },
+  ];
+  defs.forEach(createWindow);
+
+  function enterDesktopWM() {
+    if (wmActive) return;
+    wmActive = true;
+    document.body.classList.add('vwm-active-mode');
+    windows.forEach((w) => {
+      w.mountFn(w.body);
+      applyRect(w, w.rect);
+    });
+    syncTaskbarIndicators();
+  }
+
+  function exitDesktopWM() {
+    if (!wmActive) return;
+    wmActive = false;
+    document.body.classList.remove('vwm-active-mode', 'vwm-tools-open');
+    const mai = document.getElementById('v17InkMaiDrawer');
+    if (mai) mai.classList.remove('open');
+    restoreAllHomes();
+    syncTaskbarIndicators();
+  }
+
+  function syncOrientationMode() {
+    if (MQ.matches) {
+      enterDesktopWM();
+    } else {
+      exitDesktopWM();
+    }
+  }
+
+  // Clicking a file in Explorer opens & focuses Code Editor side-by-side when in Landscape/Desktop WM
+  const expList = document.getElementById('f4-exp-list');
+  if (expList) {
+    expList.addEventListener('click', (e) => {
+      if (!wmActive) return;
+      const row = e.target.closest('[data-path], .f4-item, .f4-file-row, button');
+      if (!row) return;
+      const t = (row.dataset.type || row.className || '').toLowerCase();
+      if (t.includes('dir') || t.includes('folder')) return;
+      setTimeout(() => focusWindow('editor'), 80);
+    });
+  }
+
+  // Capture-phase Taskbar listener ONLY when WM is active; in Portrait mobile mode, mobile handlers run untouched!
+  const taskbar = document.getElementById('f1-taskbar');
+  if (taskbar) {
+    taskbar.addEventListener('click', (e) => {
+      if (!wmActive) return;
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const nav = (btn.dataset.f1Nav || '').toLowerCase();
+      if (!nav) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
+      if (nav === 'island') {
+        windows.forEach((w) => { if (w.open) { w.minimized = true; w.el.classList.add('vwm-minimized'); } });
+        activeId = null;
+        syncTaskbarIndicators();
+        return;
+      }
+      const wid = mapNav[nav];
+      const w = wid ? windows.get(wid) : null;
+      if (!w) return;
+      if (w.open && !w.minimized && activeId === wid) {
+        w.minimized = true; w.el.classList.add('vwm-minimized'); activeId = null; syncTaskbarIndicators();
+      } else {
+        focusWindow(wid);
+      }
+    }, true);
+  }
+
+  const resetBtn = document.getElementById('vwm-reset-btn');
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      saved = {}; persist();
+      windows.forEach((w) => {
+        w.maximized = false; w.el.classList.remove('vwm-maximized'); applyRect(w, w.defaultRect);
+      });
+    });
+  }
+
+  window.addEventListener('resize', () => {
+    syncOrientationMode();
+    if (!wmActive) return;
+    windows.forEach((w) => {
+      if (w.maximized) {
+        w.el.style.width = window.innerWidth + 'px';
+        w.el.style.height = (window.innerHeight - 82) + 'px';
+      } else {
+        applyRect(w, w.rect);
+      }
+    });
+  });
+  if (MQ.addEventListener) MQ.addEventListener('change', syncOrientationMode);
+  window.addEventListener('orientationchange', () => setTimeout(syncOrientationMode, 120));
+
+  window.ValleyWM = { open: focusWindow, isActive: () => wmActive, windows };
+  syncOrientationMode();
+})();
+</script>
+<!-- VALLEY_WIN11_WM_END -->
 </body>
 </html>

@@ -14,7 +14,10 @@ node_modules/
 android/app/build/
 android/.gradle/
 m4n-agent-valley-unified-release.zip
+*.zip
+.trashed-*
 AGY_TAKEOVER_PROMPT.md
+AGY_REPLACEMENT_PROMPT.md
 __pycache__/
 *.pyc
 .DS_Store
