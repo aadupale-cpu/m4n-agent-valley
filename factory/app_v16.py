@@ -2172,7 +2172,15 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
 
         if path == "/api/health":
-            return self._json({"ok": True, "port": PORT, "version": "v16.0.0"})
+            raw = json.dumps({"ok": True, "port": PORT, "version": "v16.0.0"}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
 
         if path in ("/", "/index.html", "/valley_v16.html"):
             here = pathlib.Path(__file__).resolve().parent

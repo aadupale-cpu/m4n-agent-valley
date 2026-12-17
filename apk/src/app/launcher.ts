@@ -129,6 +129,19 @@ export class ValleyLauncher {
     }
   }
 
+  private async waitForTunnelReachable(liveUrl: string): Promise<void> {
+    const probeUrl = `${liveUrl.replace(/\/$/, '')}/api/health`;
+    for (let i = 0; i < 8; i++) {
+      try {
+        const res = await fetch(probeUrl, { cache: 'no-store' });
+        if (res.ok) return;
+      } catch {
+        // Cloudflare edge DNS propagation can take a few seconds on mobile networks.
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+
   async launchOrRestart(): Promise<string> {
     await this.auth.getAccessToken();
     const runtimes = await this.colab.listRuntimes();
@@ -154,6 +167,7 @@ export class ValleyLauncher {
       );
     }
 
+    await this.waitForTunnelReachable(liveUrl);
     this.watchdog.start(rt.runtimeId, conn, liveUrl);
     this.onReady(liveUrl);
     return liveUrl;
@@ -186,6 +200,7 @@ export class ValleyLauncher {
       },
     });
 
+    await this.waitForTunnelReachable(liveUrl);
     this.watchdog.start(rt.runtimeId, conn, liveUrl);
     this.onReady(liveUrl);
     return liveUrl;
