@@ -1,0 +1,257 @@
+{
+  "version": "18.1-role-skills",
+  "source_bundle": "agy-clone-bundle.zip + gemini-master-bridge",
+  "roles": {
+    "architect": {
+      "agent": "Shiranui",
+      "title": "Archive Pagoda Planner & Spec Engineer",
+      "core_skills": [
+        "icm-architect",
+        "gemini-agent-architecture",
+        "gemini-master-bridge"
+      ],
+      "contextual_skills": [
+        "ui-ux-design-references",
+        "itch-asset-scout",
+        "gemini-live-api-dev"
+      ]
+    },
+    "builder": {
+      "agent": "Baiken",
+      "title": "Build Forge Coder",
+      "core_skills": [
+        "agy-fast",
+        "gemini-master-bridge"
+      ],
+      "contextual_skills": [
+        "termux-node-web-dev",
+        "gemini-api-dev",
+        "gemini-api-cli",
+        "gemini-live-api-dev",
+        "gemini-omni-flash-api",
+        "ui-ux-design-references"
+      ]
+    },
+    "debugger": {
+      "agent": "Yuzuriha",
+      "title": "Auditor Tower Verifier & Failure Debugger",
+      "core_skills": [
+        "agy-fast",
+        "gemini-master-bridge"
+      ],
+      "contextual_skills": [
+        "termux-node-web-dev",
+        "gemini-api-dev",
+        "gemini-api-cli"
+      ]
+    },
+    "judge": {
+      "agent": "Ahri",
+      "title": "Hot SSR Beacon Diff & Quality Inspector",
+      "core_skills": [
+        "gemini-agent-architecture",
+        "gemini-master-bridge"
+      ],
+      "contextual_skills": [
+        "ui-ux-design-references",
+        "gemini-api-dev",
+        "icm-architect"
+      ]
+    },
+    "chat": {
+      "agent": "Ink Mai",
+      "title": "Dispatch Torii Supervisor, Gatekeeper & Gemini Bridge",
+      "core_skills": [
+        "gemini-master-bridge",
+        "icm-architect"
+      ],
+      "contextual_skills": [
+        "itch-asset-scout",
+        "gemini-omni-flash-api",
+        "ui-ux-design-references"
+      ]
+    },
+    "reflect": {
+      "agent": "Majorana Reflector",
+      "title": "AGENTS_LEARNED.md & Skill Distiller",
+      "core_skills": [
+        "agy-fast",
+        "icm-architect",
+        "gemini-master-bridge"
+      ],
+      "contextual_skills": [
+        "gemini-agent-architecture"
+      ]
+    }
+  },
+  "skills": {
+    "gemini-master-bridge": {
+      "source": "gemini-core",
+      "keywords": [
+        "handover",
+        "takeover",
+        "gemini",
+        "drive",
+        "cold",
+        "hot",
+        "verify",
+        "audit",
+        "route"
+      ],
+      "rule": "Verify before claiming done (py_compile, AST route check, node --check, unit tests; never trust prior summaries). Lead with concrete specifics (files, bytes, exit codes), zero filler. Honor HOT/COLD atomic writes, V16_ROUTES.handle_post bypass sync, and emit COLD/runs/HANDOVER.md (secrets scrubbed) on blockers or quota exhaustion for Gemini takeover."
+    },
+    "agy-fast": {
+      "source": "agy-clone-bundle/plugins/agy-fast/rules/AGENTS.md",
+      "keywords": [
+        "fast",
+        "batch",
+        "search",
+        "edit",
+        "check",
+        "latency",
+        "token",
+        "image",
+        "mcp"
+      ],
+      "rule": "Batch multi-file/multi-hunk ops (apply_edits, batch_search, run_checks) to cut latency; keep verify checks finite (<=45s, never start servers/watchers). Avoid loading bulk images into >150k-token sessions (delegate visual QA to text-only subagents)."
+    },
+    "icm-architect": {
+      "source": "agy-clone-bundle/skills/icm-architect/SKILL.md",
+      "keywords": [
+        "icm",
+        "folder",
+        "workspace",
+        "structure",
+        "context",
+        "agents.md",
+        "map",
+        "restructure",
+        "vault"
+      ],
+      "rule": "ICM invariants: one folder = one job; keep root AGENTS.md under ~60 lines as a pure router; encode sequence with 01_/02_ prefixes; give working folders a concise CONTEXT.md contract (inputs, process, outputs, checks)."
+    },
+    "gemini-agent-architecture": {
+      "source": "agy-clone-bundle/skills/gemini-agent-architecture/SKILL.md",
+      "keywords": [
+        "agent",
+        "workflow",
+        "graph",
+        "loop",
+        "memory",
+        "eval",
+        "guardrail",
+        "tool",
+        "multi-agent"
+      ],
+      "rule": "Reliable agent = Model + Tools + State + Control flow + Guardrails + Evals. Use the LLM for reasoning under uncertainty; use deterministic code for exact math, permissions, sequencing, and irreversible gates."
+    },
+    "ui-ux-design-references": {
+      "source": "agy-clone-bundle/skills/ui-ux-design-references/SKILL.md",
+      "keywords": [
+        "ui",
+        "ux",
+        "design",
+        "css",
+        "html",
+        "landing",
+        "layout",
+        "typography",
+        "theme",
+        "drawer",
+        "dashboard",
+        "mobile",
+        "amoled"
+      ],
+      "rule": "Anchor UI work in high-craft visual direction (hierarchy, typography, mobile-first spacing, AMOLED/washi contrast). Isolate injected UI overlays with scoped prefixes so existing desktop/mobile layouts never regress."
+    },
+    "itch-asset-scout": {
+      "source": "agy-clone-bundle/skills/itch-asset-scout/SKILL.md",
+      "keywords": [
+        "itch",
+        "asset",
+        "sprite",
+        "tiny swords",
+        "godot",
+        "tileset",
+        "overworld",
+        "pixel frog",
+        "license"
+      ],
+      "rule": "Freeze reference assets; put raw packs in third_party/<author>-<pack>/ and edits in derived/<pack>/. Gate on license verbatim in LICENSE_NOTE.md first; never auto-download paid packs or scrape itch.io aggressively; keep shipped game offline."
+    },
+    "termux-node-web-dev": {
+      "source": "agy-clone-bundle/skills/termux-node-web-dev/SKILL.md",
+      "keywords": [
+        "termux",
+        "android",
+        "vite",
+        "vitest",
+        "npm",
+        "node",
+        "symlink",
+        "eperm",
+        "noexec",
+        "pwa",
+        "package.json"
+      ],
+      "rule": "On Android/Termux shared storage, always write `.npmrc` with `bin-links=false` before `npm install` to prevent symlink EPERM/noexec errors; use WASM/JS fallbacks for native binaries, Node 24 zero-config local backends, and `vite preview` for LAN/offline testing."
+    },
+    "gemini-api-dev": {
+      "source": "agy-clone-bundle/plugins/gemini-skills/skills/gemini-api-dev/SKILL.md",
+      "keywords": [
+        "gemini",
+        "genai",
+        "google-genai",
+        "@google/genai",
+        "sdk",
+        "generate_content",
+        "structured output",
+        "function calling"
+      ],
+      "rule": "Use official `google-genai` (Python) or `@google/genai` (TS/JS) SDKs and current model IDs (`gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`); avoid deprecated legacy SDKs/models."
+    },
+    "gemini-api-cli": {
+      "source": "agy-clone-bundle/plugins/gemini-skills/skills/gemini-api-cli/SKILL.md",
+      "keywords": [
+        "gemini-api",
+        "cli",
+        "shell",
+        "curl",
+        "transcribe",
+        "tts",
+        "deep research",
+        "--jq",
+        "--dry-run"
+      ],
+      "rule": "Use stateless `gemini-api` CLI for shell media/transcription/Deep Research workflows (`-i` local files, `--jq` extraction, `--dry-run` preview, `--all` pagination); use GenAI SDKs for application source code."
+    },
+    "gemini-live-api-dev": {
+      "source": "agy-clone-bundle/plugins/gemini-skills/skills/gemini-live-api-dev/SKILL.md",
+      "keywords": [
+        "live api",
+        "websocket",
+        "realtime",
+        "voice",
+        "audio stream",
+        "vad",
+        "ephemeral token",
+        "gemini 3.8 live"
+      ],
+      "rule": "For real-time bidirectional voice/video over WebSockets, use Gemini 3.8 Live via `google-genai` / `@google/genai` with ephemeral tokens, VAD, and async function calling."
+    },
+    "gemini-omni-flash-api": {
+      "source": "agy-clone-bundle/plugins/gemini-skills/skills/gemini-omni-flash-api/SKILL.md",
+      "keywords": [
+        "video",
+        "omni",
+        "first-frame",
+        "last-frame",
+        "ffmpeg",
+        "keyframe",
+        "video edit",
+        "text-to-video"
+      ],
+      "rule": "Use `gemini-omni-1.2-flash` for text/image/reference-to-video, keyframe transitions (`--last-frame` requires `--first-frame`), and 3-10s extensions (<=30s total); note video-upload edits/extensions are restricted in EEA, Switzerland, UK, and some US states."
+    }
+  }
+}

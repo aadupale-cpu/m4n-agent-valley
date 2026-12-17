@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agent Valley — Zero-Touch Setup</title>
+<style>
+  :root {
+    --washi: #F5F1E8;
+    --gold: #C4912F;
+    --jade: #3dd68c;
+    --glass: rgba(22, 19, 16, 0.66);
+    --rim: rgba(245, 241, 232, 0.16);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: radial-gradient(circle at 20% 10%, #2d251d 0%, #100f0d 70%);
+    color: var(--washi);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--glass);
+    backdrop-filter: blur(26px) saturate(190%);
+    -webkit-backdrop-filter: blur(26px) saturate(190%);
+    border: 1px solid var(--rim);
+    border-radius: 24px;
+    padding: 22px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.48);
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(196, 145, 47, 0.18);
+    border: 1px solid rgba(196, 145, 47, 0.45);
+    color: #f3d28c;
+    margin-bottom: 10px;
+  }
+  h1 { margin: 0 0 6px 0; font-size: 22px; }
+  .sub { margin: 0 0 16px 0; font-size: 13px; color: #cbc2b4; line-height: 1.45; }
+  .step-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #e6c47a;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin: 14px 0 8px 0;
+  }
+  label { display: block; font-size: 12px; color: #cfc6b8; margin-bottom: 4px; }
+  input {
+    width: 100%;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    border: 1px solid var(--rim);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--washi);
+    font-size: 13px;
+    outline: none;
+  }
+  input:focus { border-color: var(--gold); }
+  .btn {
+    width: 100%;
+    border: 0;
+    border-radius: 14px;
+    padding: 13px 16px;
+    font-size: 14.5px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 6px;
+  }
+  .btn-gold { background: linear-gradient(135deg, #d7a645, #a97821); color: #171512; }
+  .btn-ghost { background: rgba(245,241,232,0.08); color: var(--washi); border: 1px solid var(--rim); }
+  .stepper { margin-top: 14px; display: none; }
+  .stepper.active { display: block; }
+  .srow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    color: #b9b0a1;
+  }
+  .srow.done { color: var(--jade); }
+  .srow.running { color: #f3d28c; font-weight: 700; }
+  .srow.error { color: #ff8a75; }
+  .note { font-size: 11px; color: #9c9385; margin-top: 12px; line-height: 1.4; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="card">
+    <div class="badge">Zero-Touch Release</div>
+    <h1>Agent Valley</h1>
+    <p class="sub">No Drive folders, no GitHub clones, no Colab tabs. Sign in, paste your API key(s), tap Launch — the app sets up everything automatically.</p>
+
+    <div class="step-title">1. Google Account</div>
+    <button id="signin-btn" class="btn btn-ghost">Sign in with Google</button>
+
+    <div class="step-title">2. Your API Keys (At Least 1 Required)</div>
+    <label for="k-gemini">Gemini API Key</label>
+    <input id="k-gemini" type="password" placeholder="AIza..." autocomplete="off">
+    <label for="k-openrouter">OpenRouter API Key (optional)</label>
+    <input id="k-openrouter" type="password" placeholder="sk-or-..." autocomplete="off">
+    <label for="k-nvidia">NVIDIA API Key (optional)</label>
+    <input id="k-nvidia" type="password" placeholder="nvapi-..." autocomplete="off">
+    <label for="k-groq">Groq API Key (optional)</label>
+    <input id="k-groq" type="password" placeholder="gsk_..." autocomplete="off">
+
+    <button id="launch-btn" class="btn btn-gold">Auto-Setup &amp; Launch Valley</button>
+
+    <div id="stepper" class="stepper">
+      <div class="srow" data-step="1"><span>1. GPU &amp; disk check</span><span>Wait</span></div>
+      <div class="srow" data-step="2"><span>2. Private app storage</span><span>Wait</span></div>
+      <div class="srow" data-step="3"><span>3. Secure key injection</span><span>Wait</span></div>
+      <div class="srow" data-step="4"><span>4. Fetch factory stack</span><span>Wait</span></div>
+      <div class="srow" data-step="5"><span>5. Health self-test</span><span>Wait</span></div>
+      <div class="srow" data-step="6"><span>6. Watchdog heartbeat</span><span>Wait</span></div>
+      <div class="srow" data-step="7"><span>7. Launch live island</span><span>Wait</span></div>
+    </div>
+
+    <div class="note">Keys stay strictly in memory &amp; never upload to Drive or GitHub. Free Colab runtimes idle out ~90 min (12h max); Pro+ supports up to 24h.</div>
+  </section>
+</main>
+<script>
+  (function () {
+    const stepper = document.getElementById('stepper');
+    const signInBtn = document.getElementById('signin-btn');
+
+    function setStep(idx, state, label) {
+      const row = stepper.querySelector(`[data-step="${idx}"]`);
+      if (!row) return;
+      row.className = `srow ${state}`;
+      row.lastElementChild.textContent = label || state;
+    }
+
+    function collectKeys() {
+      const map = {
+        GEMINI_API_KEY: document.getElementById('k-gemini').value.trim(),
+        OPENROUTER_API_KEY: document.getElementById('k-openrouter').value.trim(),
+        NVIDIA_API_KEY: document.getElementById('k-nvidia').value.trim(),
+        GROQ_API_KEY: document.getElementById('k-groq').value.trim(),
+      };
+      return Object.fromEntries(Object.entries(map).filter(([, v]) => v.length > 0));
+    }
+
+    signInBtn.addEventListener('click', async () => {
+      if (!window.ValleyNative) {
+        signInBtn.textContent = 'Preview Mode (Sign-in runs inside APK)';
+        return;
+      }
+      await window.ValleyNative.launchOrRestart();
+    });
+
+    document.getElementById('launch-btn').addEventListener('click', async () => {
+      const keys = collectKeys();
+      if (Object.keys(keys).length === 0) {
+        alert('Paste at least 1 API key to launch Agent Valley.');
+        return;
+      }
+      stepper.classList.add('active');
+      if (window.ValleyNative && typeof window.ValleyNative.autoProvisionAndLaunch === 'function') {
+        await window.ValleyNative.autoProvisionAndLaunch(keys, setStep);
+      } else {
+        setStep(1, 'running', 'APK bridge required');
+      }
+    });
+  })();
+</script>
+</body>
+</html>

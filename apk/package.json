@@ -1,0 +1,20 @@
+{
+  "name": "m4n-agent-valley-apk",
+  "version": "1.0.0-phase1",
+  "private": true,
+  "description": "Dual-edition Capacitor Android wrapper for m4n Agent Valley (Personal + GitHub Public Release).",
+  "scripts": {
+    "cap:sync:personal": "VALLEY_FLAVOR=personal npx cap sync android",
+    "cap:sync:public": "VALLEY_FLAVOR=public npx cap sync android",
+    "check:config": "node -e \"JSON.parse(require('fs').readFileSync('config/flavors.config.json','utf8')); console.log('flavors.config.json OK')\""
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@capawesome/capacitor-google-sign-in": "^0.1.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "typescript": "^5.6.3"
+  }
+}

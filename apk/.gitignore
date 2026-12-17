@@ -1,0 +1,19 @@
+# Secrets & signing keys — NEVER COMMIT
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+.env.*
+!.env.example
+secrets/
+android/app/google-services.json
+local.properties
+
+# Dependencies & build output
+node_modules/
+dist/
+www/valley_v16.html
+android/app/build/
+android/.gradle/
+.DS_Store

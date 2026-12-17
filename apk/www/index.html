@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>m4n Agent Valley — Native Launcher</title>
+<style>
+  :root {
+    --ink: #171512;
+    --washi: #F5F1E8;
+    --gold: #C4912F;
+    --jade: #2E7D5B;
+    --glass: rgba(24, 21, 18, 0.62);
+    --rim: rgba(245, 241, 232, 0.16);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: radial-gradient(circle at 25% 15%, #2b241d 0%, #11100e 65%);
+    color: var(--washi);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .shell {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--glass);
+    backdrop-filter: blur(26px) saturate(190%);
+    -webkit-backdrop-filter: blur(26px) saturate(190%);
+    border: 1px solid var(--rim);
+    border-radius: 24px;
+    padding: 24px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(196, 145, 47, 0.18);
+    border: 1px solid rgba(196, 145, 47, 0.45);
+    color: #f3d28c;
+    margin-bottom: 14px;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--gold);
+  }
+  .dot.ok { background: #3dd68c; }
+  h1 { margin: 0 0 8px 0; font-size: 24px; font-weight: 800; }
+  p { margin: 0 0 18px 0; font-size: 13.5px; line-height: 1.5; color: #cfc7ba; }
+  .btn {
+    width: 100%;
+    border: 0;
+    border-radius: 14px;
+    padding: 13px 16px;
+    font-size: 14.5px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-bottom: 10px;
+    transition: transform 0.12s ease, opacity 0.12s ease;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: linear-gradient(135deg, #d7a645, #a97821);
+    color: #171512;
+  }
+  .btn-ghost {
+    background: rgba(245, 241, 232, 0.08);
+    color: var(--washi);
+    border: 1px solid var(--rim);
+  }
+  .status {
+    margin-top: 10px;
+    font-size: 12px;
+    color: #b7ae9f;
+    min-height: 18px;
+  }
+</style>
+</head>
+<body>
+  <main class="shell">
+    <section class="card">
+      <div class="pill"><span id="wd-dot" class="dot"></span><span id="wd-label">Standby · Watchdog Idle</span></div>
+      <h1>m4n Agent Valley</h1>
+      <p>Launch your headless Colab runtime, monitor health every 45s, and jump straight into the floating glass island.</p>
+      <button id="launch-btn" class="btn btn-primary">Launch / Restart Valley</button>
+      <button id="preview-btn" class="btn btn-ghost">Open Bundled Valley Preview</button>
+      <div id="status-line" class="status">Ready.</div>
+    </section>
+  </main>
+  <script>
+    (function () {
+      const statusEl = document.getElementById('status-line');
+      const dotEl = document.getElementById('wd-dot');
+      const labelEl = document.getElementById('wd-label');
+
+      document.getElementById('launch-btn').addEventListener('click', async () => {
+        if (!window.ValleyNative) {
+          statusEl.textContent = 'Native bridge not attached yet (run inside Capacitor APK build).';
+          return;
+        }
+        statusEl.textContent = 'Connecting to Colab runtime...';
+        try {
+          await window.ValleyNative.launchOrRestart();
+          dotEl.classList.add('ok');
+          labelEl.textContent = 'Live · Watchdog Active';
+          statusEl.textContent = 'Runtime connected.';
+        } catch (err) {
+          statusEl.textContent = err && err.message ? err.message : 'Launch failed.';
+        }
+      });
+
+      document.getElementById('preview-btn').addEventListener('click', () => {
+        window.location.href = './valley_v16.html';
+      });
+    })();
+  </script>
+</body>
+</html>

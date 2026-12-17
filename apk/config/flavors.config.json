@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "flavors": {
+    "personal": {
+      "appId": "com.m4n.agentvalley.personal",
+      "appName": "m4n Valley",
+      "storageMode": "cold_drive_visible",
+      "coldFolderPath": "colab_agent_workspace/factory",
+      "onboardingMode": "direct_launch",
+      "oauthScopes": [
+        "openid",
+        "email",
+        "https://www.googleapis.com/auth/colaboratory",
+        "https://www.googleapis.com/auth/drive"
+      ],
+      "watchdog": {
+        "heartbeatSeconds": 45,
+        "tokenRefreshMinutes": 45,
+        "checkpointMinutes": 10,
+        "autoReprovision": true
+      }
+    },
+    "public": {
+      "appId": "com.m4n.agentvalley",
+      "appName": "Agent Valley",
+      "storageMode": "app_data_folder",
+      "optionalVisibleDriveToggle": true,
+      "coldFolderPath": null,
+      "onboardingMode": "wizard_cells_1_to_6",
+      "oauthScopes": [
+        "openid",
+        "email",
+        "https://www.googleapis.com/auth/colaboratory",
+        "https://www.googleapis.com/auth/drive.appdata"
+      ],
+      "watchdog": {
+        "heartbeatSeconds": 60,
+        "tokenRefreshMinutes": 45,
+        "checkpointMinutes": 10,
+        "autoReprovision": false
+      }
+    }
+  }
+}

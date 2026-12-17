@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "version": "v16.0.0",
+  "releaseBaseUrl": "https://github.com/aadupale-cpu/m4n-agent-valley/releases/download/v16.0.0",
+  "personalCoupling": "none",
+  "storageDefault": "appDataFolder",
+  "assets": {
+    "majorana_brain.py": {
+      "sha256": "4dc2305d19a914a91850612991e4ec78c7908d63397b48390f40653e958b7839",
+      "sizeBytes": 172803
+    },
+    "autosim_engine.py": {
+      "sha256": "4ebb1ca5a67bd0cdd7a8b44fbf9f78380730da1cf78041392af3fc0494e4ffb7",
+      "sizeBytes": 43068
+    },
+    "role_skills_manifest.json": {
+      "sha256": "633ba4c75626f7c710fa5acac2ee9527a785bbcd2ab2c074e04b8b4ea407b714",
+      "sizeBytes": 8380
+    },
+    "app_v16.py": {
+      "sha256": "521a75e8c5bf44525639c02e87e490b1a254a7d2d60333cf16fa375165f304b8",
+      "sizeBytes": 173899
+    },
+    "valley_v16.html": {
+      "sha256": "8e98ca0a23815a6f175b13cca0fc1fa2512e14011f212c3c702757f009dde7c4",
+      "sizeBytes": 1829467
+    },
+    "agent-valley-public-release.apk": {
+      "sha256": "2814a63f7a4548efaee25d8a431a83ec4478e9ace0e354c2425c83f345b081d9",
+      "sizeBytes": 5141969
+    }
+  }
+}

@@ -1,0 +1,20 @@
+# Private APK & signing keys — NEVER COMMIT
+dist-private/
+dist-public/
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+.env.*
+!.env.example
+local.properties
+secrets/
+node_modules/
+android/app/build/
+android/.gradle/
+m4n-agent-valley-unified-release.zip
+AGY_TAKEOVER_PROMPT.md
+__pycache__/
+*.pyc
+.DS_Store
