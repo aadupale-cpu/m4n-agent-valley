@@ -1,9 +1,33 @@
-import type { WatchdogStatus } from '../colab/types';
+import type { RuntimeVariant, WatchdogStatus } from '../colab/types';
 
 export interface CloudConfig {
   gcpProjectId: string;
   webClientId: string;
   releaseBaseUrl: string;
+}
+
+export interface RuntimeInfo {
+  runtimeId: string | null;
+  variant: RuntimeVariant;
+  url: string | null;
+}
+
+export interface WakeMajoranaResult {
+  ok: boolean;
+  via: 'api' | 'colab_exec';
+  detail: string;
+}
+
+export interface OldBackupItem {
+  id: string;
+  name: string;
+  size?: string;
+  modifiedTime?: string;
+}
+
+export interface TrashBackupsSummary {
+  trashed: string[];
+  failed: Array<{ id: string; error: string }>;
 }
 
 export type OnboardingStepCallback = (
@@ -16,7 +40,12 @@ export interface ValleyNativeBridge {
   flavor: 'personal' | 'public';
   isNative: boolean;
   signIn: () => Promise<{ email: string | null }>;
-  launchOrRestart: () => Promise<string>;
+  launchOrRestart: (variant?: RuntimeVariant) => Promise<void>;
+  switchRuntime: (variant: RuntimeVariant) => Promise<void>;
+  getRuntimeInfo: () => RuntimeInfo;
+  wakeMajorana: () => Promise<WakeMajoranaResult>;
+  listOldBackups: () => Promise<OldBackupItem[]>;
+  trashOldBackups: (fileIds: string[]) => Promise<TrashBackupsSummary>;
   autoProvisionAndLaunch: (
     keys: Record<string, string>,
     onStep?: OnboardingStepCallback

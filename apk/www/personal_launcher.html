@@ -27,17 +27,17 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    padding: 18px;
   }
   .card {
     width: 100%;
-    max-width: 400px;
+    max-width: 410px;
     background: var(--glass);
     backdrop-filter: blur(26px) saturate(190%);
     -webkit-backdrop-filter: blur(26px) saturate(190%);
     border: 1px solid var(--rim);
     border-radius: 24px;
-    padding: 24px;
+    padding: 22px;
     box-shadow: 0 20px 60px rgba(0,0,0,0.45);
   }
   .pill {
@@ -52,7 +52,7 @@
     background: rgba(196, 145, 47, 0.18);
     border: 1px solid rgba(196, 145, 47, 0.45);
     color: #f3d28c;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
   .dot {
     width: 7px;
@@ -62,21 +62,21 @@
   }
   .dot.ok { background: #3dd68c; }
   .dot.err { background: #ff8a75; }
-  h1 { margin: 0 0 8px 0; font-size: 24px; font-weight: 800; }
-  p { margin: 0 0 18px 0; font-size: 13.5px; line-height: 1.5; color: #cfc7ba; }
+  h1 { margin: 0 0 6px 0; font-size: 23px; font-weight: 800; }
+  p { margin: 0 0 14px 0; font-size: 13px; line-height: 1.48; color: #cfc7ba; }
   .btn {
     width: 100%;
     border: 0;
     border-radius: 14px;
-    padding: 13px 16px;
-    font-size: 14.5px;
+    padding: 12px 14px;
+    font-size: 14px;
     font-weight: 700;
     cursor: pointer;
-    margin-bottom: 10px;
+    margin-bottom: 9px;
     transition: transform 0.12s ease, opacity 0.12s ease;
   }
   .btn:active { transform: scale(0.98); }
-  .btn:disabled { opacity: 0.6; cursor: wait; }
+  .btn:disabled { opacity: 0.58; cursor: wait; }
   .btn-primary {
     background: linear-gradient(135deg, #d7a645, #a97821);
     color: #171512;
@@ -86,9 +86,104 @@
     color: var(--washi);
     border: 1px solid var(--rim);
   }
-  details.cfg {
-    margin-top: 6px;
+  .btn-warn {
+    background: rgba(201, 64, 50, 0.22);
+    color: #ffb8ae;
+    border: 1px solid rgba(201, 64, 50, 0.55);
+  }
+  .section-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #d6b672;
+    margin: 6px 0 6px 0;
+  }
+  .rt-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin-bottom: 10px;
+  }
+  .seg-group {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 3px;
+    border-radius: 12px;
+    background: rgba(245, 241, 232, 0.06);
+    border: 1px solid var(--rim);
+  }
+  .seg-pill {
+    border: 0;
+    border-radius: 9px;
+    padding: 8px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #cfc6b8;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .seg-pill.active {
+    background: linear-gradient(135deg, #d7a645, #a97821);
+    color: #171512;
+  }
+  .btn-switch {
+    width: auto;
+    margin-bottom: 0;
+    padding: 9px 12px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .maint-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 9px;
+  }
+  .maint-row .btn {
+    margin-bottom: 0;
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+  .backup-box {
+    display: none;
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(245, 241, 232, 0.05);
+    border: 1px solid rgba(196, 145, 47, 0.35);
+    font-size: 12px;
+  }
+  .backup-box.open { display: block; }
+  .backup-meta {
+    font-weight: 700;
+    color: #f3d28c;
+    margin-bottom: 6px;
+  }
+  .backup-list {
+    margin: 0 0 8px 0;
+    padding-left: 16px;
+    max-height: 112px;
+    overflow-y: auto;
+    color: #cfc7ba;
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  .backup-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .backup-actions .btn {
+    margin-bottom: 0;
+    padding: 9px 10px;
+    font-size: 12px;
+  }
+  details.cfg {
+    margin-top: 4px;
+    margin-bottom: 8px;
     border: 1px solid var(--rim);
     border-radius: 14px;
     padding: 10px 12px;
@@ -118,13 +213,14 @@
   }
   input:focus { border-color: var(--gold); }
   .status {
-    margin-top: 10px;
+    margin-top: 8px;
     font-size: 12px;
     line-height: 1.45;
     color: #b7ae9f;
     min-height: 18px;
     word-break: break-word;
   }
+  .status.ok { color: #7fe6b3; }
   .status.err { color: #ff9f8d; }
 </style>
 </head>
@@ -134,8 +230,34 @@
       <div class="pill"><span id="wd-dot" class="dot"></span><span id="wd-label">Standby · Watchdog Idle</span></div>
       <h1>m4n Agent Valley</h1>
       <p>Launch your headless Colab runtime, monitor health every 45s, and jump straight into the floating glass island.</p>
+
+      <div class="section-label">Colab Runtime</div>
+      <div class="rt-row">
+        <div class="seg-group" role="radiogroup" aria-label="Colab Runtime Variant">
+          <button type="button" class="seg-pill" data-variant="DEFAULT">CPU</button>
+          <button type="button" class="seg-pill active" data-variant="GPU">GPU</button>
+          <button type="button" class="seg-pill" data-variant="TPU">TPU</button>
+        </div>
+        <button id="switch-rt-btn" type="button" class="btn btn-ghost btn-switch">Switch Runtime</button>
+      </div>
+
       <button id="launch-btn" class="btn btn-primary">Launch / Restart Valley</button>
       <button id="preview-btn" class="btn btn-ghost">Open Bundled Valley Preview</button>
+
+      <div class="section-label">Quick Maintenance</div>
+      <div class="maint-row">
+        <button id="wake-btn" type="button" class="btn btn-ghost">Wake Local Majorana</button>
+        <button id="clean-backups-btn" type="button" class="btn btn-ghost">Clean Old Backups</button>
+      </div>
+
+      <div id="backup-box" class="backup-box">
+        <div id="backup-meta" class="backup-meta"></div>
+        <ul id="backup-list" class="backup-list"></ul>
+        <div class="backup-actions">
+          <button id="confirm-trash-btn" type="button" class="btn btn-warn" style="flex:1;">Move 0 backups to Drive Trash</button>
+          <button id="cancel-trash-btn" type="button" class="btn btn-ghost" style="width:auto;">Cancel</button>
+        </div>
+      </div>
 
       <details id="cfg-panel" class="cfg">
         <summary>Cloud &amp; OAuth Settings</summary>
@@ -158,22 +280,54 @@
       const dotEl = document.getElementById('wd-dot');
       const labelEl = document.getElementById('wd-label');
       const launchBtn = document.getElementById('launch-btn');
+      const switchBtn = document.getElementById('switch-rt-btn');
+      const wakeBtn = document.getElementById('wake-btn');
+      const cleanBtn = document.getElementById('clean-backups-btn');
+      const backupBox = document.getElementById('backup-box');
+      const backupMeta = document.getElementById('backup-meta');
+      const backupList = document.getElementById('backup-list');
+      const confirmTrashBtn = document.getElementById('confirm-trash-btn');
+      const cancelTrashBtn = document.getElementById('cancel-trash-btn');
       const cfgPanel = document.getElementById('cfg-panel');
       const gcpInput = document.getElementById('gcp-project-id');
       const webClientInput = document.getElementById('oauth-web-client-id');
+      const variantButtons = Array.from(document.querySelectorAll('.seg-pill'));
 
-      function setStatus(msg, isError) {
+      let selectedVariant = 'GPU';
+      let pendingBackupIds = [];
+
+      function setStatus(msg, tone) {
         statusEl.textContent = msg;
-        statusEl.classList.toggle('err', !!isError);
+        statusEl.classList.toggle('err', tone === 'err');
+        statusEl.classList.toggle('ok', tone === 'ok');
       }
 
-      function syncCloudInputs() {
+      function setVariantUI(variant) {
+        selectedVariant = (variant === 'DEFAULT' || variant === 'TPU') ? variant : 'GPU';
+        variantButtons.forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.variant === selectedVariant);
+        });
+      }
+
+      variantButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setVariantUI(btn.dataset.variant);
+          const label = selectedVariant === 'DEFAULT' ? 'CPU' : selectedVariant;
+          setStatus(`Selected ${label} runtime. Tap Launch or Switch Runtime.`);
+        });
+      });
+
+      function syncBridgeState() {
         if (!window.ValleyNative) return;
         const cfg = window.ValleyNative.getCloudConfig();
         gcpInput.value = cfg.gcpProjectId || '';
         webClientInput.value = cfg.webClientId || '';
         if (!cfg.gcpProjectId || !cfg.webClientId) {
           cfgPanel.open = true;
+        }
+        if (typeof window.ValleyNative.getRuntimeInfo === 'function') {
+          const info = window.ValleyNative.getRuntimeInfo();
+          if (info && info.variant) setVariantUI(info.variant);
         }
         dotEl.classList.add('ok');
         labelEl.textContent = window.ValleyNative.isNative
@@ -191,7 +345,7 @@
 
       document.getElementById('save-cfg-btn').addEventListener('click', () => {
         saveCloudInputs();
-        setStatus('Cloud & OAuth settings saved on device.');
+        setStatus('Cloud & OAuth settings saved on device.', 'ok');
       });
 
       window.addEventListener('valley-watchdog-status', (ev) => {
@@ -200,31 +354,156 @@
         dotEl.classList.toggle('ok', !!s.healthy);
         dotEl.classList.toggle('err', !s.healthy);
         labelEl.textContent = s.healthy ? 'Live · Watchdog Active' : 'Watchdog Warning';
-        if (s.notice) setStatus(s.notice, !s.healthy);
+        if (s.notice) setStatus(s.notice, s.healthy ? 'ok' : 'err');
       });
 
       launchBtn.addEventListener('click', async () => {
         if (!window.ValleyNative) {
-          setStatus('Native bridge failed to load. Reinstall the latest APK build.', true);
+          setStatus('Native bridge failed to load. Reinstall the latest APK build.', 'err');
           return;
         }
         saveCloudInputs();
         launchBtn.disabled = true;
-        setStatus('Signing in and connecting to Colab runtime...');
+        switchBtn.disabled = true;
+        const vLabel = selectedVariant === 'DEFAULT' ? 'CPU' : selectedVariant;
+        setStatus(`Connecting to ${vLabel} Colab runtime...`);
         try {
-          await window.ValleyNative.launchOrRestart();
+          await window.ValleyNative.launchOrRestart(selectedVariant);
           dotEl.classList.add('ok');
           dotEl.classList.remove('err');
-          labelEl.textContent = 'Live · Watchdog Active';
-          setStatus('Runtime connected. Opening floating glass island...');
+          labelEl.textContent = `Live · ${vLabel} Active`;
+          setStatus('Runtime connected. Opening floating glass island...', 'ok');
         } catch (err) {
           dotEl.classList.remove('ok');
           dotEl.classList.add('err');
           const msg = err && err.message ? err.message : 'Launch failed.';
           if (/Missing (OAuth|GCP)/i.test(msg)) cfgPanel.open = true;
-          setStatus(msg, true);
+          setStatus(msg, 'err');
         } finally {
           launchBtn.disabled = false;
+          switchBtn.disabled = false;
+        }
+      });
+
+      switchBtn.addEventListener('click', async () => {
+        if (!window.ValleyNative || typeof window.ValleyNative.switchRuntime !== 'function') {
+          setStatus('Switch Runtime unavailable in preview mode.', 'err');
+          return;
+        }
+        saveCloudInputs();
+        launchBtn.disabled = true;
+        switchBtn.disabled = true;
+        const vLabel = selectedVariant === 'DEFAULT' ? 'CPU' : selectedVariant;
+        setStatus(`Stopping previous runtime & provisioning fresh ${vLabel}...`);
+        try {
+          await window.ValleyNative.switchRuntime(selectedVariant);
+          dotEl.classList.add('ok');
+          dotEl.classList.remove('err');
+          labelEl.textContent = `Live · ${vLabel} Active`;
+          setStatus(`Switched to ${vLabel} runtime. Opening Valley...`, 'ok');
+        } catch (err) {
+          dotEl.classList.remove('ok');
+          dotEl.classList.add('err');
+          const msg = err && err.message ? err.message : 'Runtime switch failed.';
+          if (/Missing (OAuth|GCP)/i.test(msg)) cfgPanel.open = true;
+          setStatus(msg, 'err');
+        } finally {
+          launchBtn.disabled = false;
+          switchBtn.disabled = false;
+        }
+      });
+
+      wakeBtn.addEventListener('click', async () => {
+        if (!window.ValleyNative || typeof window.ValleyNative.wakeMajorana !== 'function') {
+          setStatus('Wake Local Majorana unavailable in preview mode.', 'err');
+          return;
+        }
+        saveCloudInputs();
+        wakeBtn.disabled = true;
+        setStatus('Waking Local Majorana (Ollama/vLLM)...');
+        try {
+          const res = await window.ValleyNative.wakeMajorana();
+          const viaLabel = res.via === 'api' ? 'Awake via API' : 'Woke via Colab';
+          if (res.ok) {
+            setStatus(`${viaLabel}: ${res.detail}`, 'ok');
+          } else {
+            setStatus(`Majorana (${res.via}): ${res.detail}`, 'err');
+          }
+        } catch (err) {
+          setStatus(err && err.message ? err.message : 'Wake Local Majorana failed.', 'err');
+        } finally {
+          wakeBtn.disabled = false;
+        }
+      });
+
+      cleanBtn.addEventListener('click', async () => {
+        if (!window.ValleyNative || typeof window.ValleyNative.listOldBackups !== 'function') {
+          setStatus('Backup cleaner unavailable in preview mode.', 'err');
+          return;
+        }
+        saveCloudInputs();
+        cleanBtn.disabled = true;
+        setStatus('Scanning Drive for deletemenow_* backups (dry run)...');
+        try {
+          const items = await window.ValleyNative.listOldBackups();
+          pendingBackupIds = items.map((f) => f.id);
+          if (items.length === 0) {
+            backupBox.classList.remove('open');
+            setStatus('No deletemenow_* backups found in Drive.', 'ok');
+            return;
+          }
+          const totalBytes = items.reduce((acc, f) => acc + (parseInt(f.size || '0', 10) || 0), 0);
+          const totalMb = (totalBytes / (1024 * 1024)).toFixed(2);
+          backupMeta.textContent = `Found ${items.length} backup(s) · ${totalMb} MB (Trash-only, 30d recovery)`;
+          backupList.innerHTML = '';
+          items.slice(0, 20).forEach((f) => {
+            const li = document.createElement('li');
+            const mb = f.size ? ` (${(parseInt(f.size, 10) / (1024 * 1024)).toFixed(2)} MB)` : '';
+            li.textContent = `${f.name}${mb}`;
+            backupList.appendChild(li);
+          });
+          if (items.length > 20) {
+            const more = document.createElement('li');
+            more.textContent = `…and ${items.length - 20} more`;
+            backupList.appendChild(more);
+          }
+          confirmTrashBtn.textContent = `Move ${items.length} backups to Drive Trash`;
+          confirmTrashBtn.disabled = false;
+          backupBox.classList.add('open');
+          setStatus(`Dry-run ready: ${items.length} deletemenow_* file(s) queued for Trash confirmation.`);
+        } catch (err) {
+          backupBox.classList.remove('open');
+          setStatus(err && err.message ? err.message : 'Backup scan failed.', 'err');
+        } finally {
+          cleanBtn.disabled = false;
+        }
+      });
+
+      cancelTrashBtn.addEventListener('click', () => {
+        pendingBackupIds = [];
+        backupBox.classList.remove('open');
+        setStatus('Backup cleanup cancelled.');
+      });
+
+      confirmTrashBtn.addEventListener('click', async () => {
+        if (!window.ValleyNative || pendingBackupIds.length === 0) return;
+        confirmTrashBtn.disabled = true;
+        cancelTrashBtn.disabled = true;
+        setStatus(`Moving ${pendingBackupIds.length} backup(s) to Drive Trash...`);
+        try {
+          const res = await window.ValleyNative.trashOldBackups(pendingBackupIds);
+          pendingBackupIds = [];
+          backupBox.classList.remove('open');
+          const failNote = res.failed.length > 0 ? ` (${res.failed.length} failed)` : '';
+          setStatus(
+            `Moved ${res.trashed.length} backup(s) to Drive Trash${failNote}.`,
+            res.failed.length === 0 ? 'ok' : 'err'
+          );
+        } catch (err) {
+          setStatus(err && err.message ? err.message : 'Move to Trash failed.', 'err');
+        } finally {
+          confirmTrashBtn.disabled = false;
+          cancelTrashBtn.disabled = false;
         }
       });
 
@@ -232,7 +511,7 @@
         window.location.href = './valley_v16.html';
       });
 
-      syncCloudInputs();
+      syncBridgeState();
     })();
   </script>
 </body>

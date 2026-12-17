@@ -1,13 +1,74 @@
 import { Capacitor } from '@capacitor/core';
 import { AuthClient } from '../auth/authClient';
-import { mountValleyBridge, type CloudConfig, type OnboardingStepCallback } from '../bridge/valleyBridge';
+import {
+  mountValleyBridge,
+  type CloudConfig,
+  type OldBackupItem,
+  type OnboardingStepCallback,
+  type RuntimeInfo,
+  type TrashBackupsSummary,
+  type WakeMajoranaResult,
+} from '../bridge/valleyBridge';
 import { extractLiveUrl } from '../colab/bootstrapScript';
 import { ColabClient } from '../colab/colabClient';
-import type { ColabConnectionInfo, FlavorConfig, FlavorKey, WatchdogStatus } from '../colab/types';
+import type {
+  ColabConnectionInfo,
+  FlavorConfig,
+  FlavorKey,
+  RuntimeVariant,
+  WatchdogStatus,
+} from '../colab/types';
 import { DriveStorage } from '../drive/driveStorage';
 import { runAutoProvision } from '../onboarding/autoProvisioner';
 import { SecretVault } from '../onboarding/secretVault';
 import { RuntimeWatchdog } from '../watchdog/watchdog';
+
+export type { RuntimeVariant };
+
+const RUNTIME_VARIANT_STORAGE_KEY = 'valley_runtime_variant';
+
+function readStoredVariant(): RuntimeVariant {
+  try {
+    const raw = window.localStorage.getItem(RUNTIME_VARIANT_STORAGE_KEY);
+    if (raw === 'DEFAULT' || raw === 'GPU' || raw === 'TPU') return raw;
+  } catch {
+    // Ignore storage errors.
+  }
+  return 'GPU';
+}
+
+function saveStoredVariant(variant: RuntimeVariant): void {
+  try {
+    window.localStorage.setItem(RUNTIME_VARIANT_STORAGE_KEY, variant);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+const WAKE_MAJORANA_PYTHON = [
+  'import json, shutil, subprocess, time, urllib.request',
+  'def probe(url):',
+  '    try:',
+  '        with urllib.request.urlopen(url, timeout=2) as r:',
+  '            return 200 <= r.status < 300',
+  '    except Exception:',
+  '        return False',
+  'if probe("http://127.0.0.1:11434/api/tags"):',
+  '    print(json.dumps({"ok": True, "status": "already_awake", "detail": "Ollama already awake on 127.0.0.1:11434"}))',
+  'elif probe("http://127.0.0.1:8000/v1/models"):',
+  '    print(json.dumps({"ok": True, "status": "already_awake", "detail": "vLLM already awake on 127.0.0.1:8000"}))',
+  'elif shutil.which("ollama"):',
+  '    subprocess.Popen(["ollama", "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, close_fds=True, start_new_session=True)',
+  '    woke = False',
+  '    for _ in range(16):',
+  '        if probe("http://127.0.0.1:11434/api/tags"):',
+  '            woke = True',
+  '            break',
+  '        time.sleep(0.5)',
+  '    print(json.dumps({"ok": woke, "status": "woke_ollama" if woke else "start_timeout", "detail": "Started ollama serve on 127.0.0.1:11434" if woke else "ollama serve started but did not answer within 8s"}))',
+  'else:',
+  '    print(json.dumps({"ok": False, "status": "not_running", "detail": "No local Ollama/vLLM daemon detected on 11434 or 8000."}))',
+].join('\n');
 
 export interface LauncherEnv {
   flavorKey: FlavorKey;
@@ -28,8 +89,10 @@ export class ValleyLauncher {
   readonly watchdog: RuntimeWatchdog;
 
   private releaseBaseUrl: string;
+  private selectedVariant: RuntimeVariant = readStoredVariant();
   private activeRuntimeId: string | null = null;
   private activeConn: ColabConnectionInfo | null = null;
+  private activeLiveUrl: string | null = null;
   private readonly onReady: (url: string) => void;
 
   constructor(env: LauncherEnv, onStatus: (s: WatchdogStatus) => void, onReady: (url: string) => void) {
@@ -60,7 +123,12 @@ export class ValleyLauncher {
         const session = await this.auth.signIn();
         return { email: session.email };
       },
-      launchOrRestart: () => this.launchOrRestart(),
+      launchOrRestart: (variant?: RuntimeVariant) => this.launchOrRestart(variant),
+      switchRuntime: (variant: RuntimeVariant) => this.switchRuntime(variant),
+      getRuntimeInfo: () => this.getRuntimeInfo(),
+      wakeMajorana: () => this.wakeMajorana(),
+      listOldBackups: () => this.listOldBackups(),
+      trashOldBackups: (fileIds: string[]) => this.trashOldBackups(fileIds),
       autoProvisionAndLaunch: (keys, onStep) => this.autoProvisionAndLaunch(keys, onStep),
       checkpointNow: () => this.watchdog.triggerCheckpoint(),
       getWatchdogStatus: () => this.watchdog.getStatus(),
@@ -95,6 +163,14 @@ export class ValleyLauncher {
     const updated = this.getCloudConfig();
     this.env.onCloudConfigChanged?.(updated);
     return updated;
+  }
+
+  getRuntimeInfo(): RuntimeInfo {
+    return {
+      runtimeId: this.activeRuntimeId,
+      variant: this.selectedVariant,
+      url: this.activeLiveUrl ?? this.activeConn?.url ?? null,
+    };
   }
 
   /**
@@ -142,11 +218,18 @@ export class ValleyLauncher {
     }
   }
 
-  async launchOrRestart(): Promise<string> {
+  async launchOrRestart(variant?: RuntimeVariant): Promise<void> {
+    if (variant) {
+      this.selectedVariant = variant;
+      saveStoredVariant(variant);
+    }
+
     await this.auth.getAccessToken();
     const runtimes = await this.colab.listRuntimes();
-    const running = runtimes.find((r) => r.state === 'RUNNING');
-    const rt = running ?? (await this.colab.createRuntime('GPU'));
+    const matchingRunning = runtimes.find(
+      (r) => r.state === 'RUNNING' && r.variant === this.selectedVariant
+    );
+    const rt = matchingRunning ?? (await this.colab.createRuntime(this.selectedVariant));
     this.activeRuntimeId = rt.runtimeId;
 
     const conn = rt.connectionInfo ?? (await this.colab.getConnectionInfo(rt.runtimeId));
@@ -168,9 +251,125 @@ export class ValleyLauncher {
     }
 
     await this.waitForTunnelReachable(liveUrl);
+    this.activeLiveUrl = liveUrl;
     this.watchdog.start(rt.runtimeId, conn, liveUrl);
     this.onReady(liveUrl);
-    return liveUrl;
+  }
+
+  async switchRuntime(variant: RuntimeVariant): Promise<void> {
+    this.watchdog.stop();
+    if (this.activeRuntimeId) {
+      try {
+        await this.colab.deleteRuntime(this.activeRuntimeId);
+      } catch (err) {
+        console.warn('[ValleyLauncher] deleteRuntime ignored:', err);
+      }
+    }
+    this.activeRuntimeId = null;
+    this.activeConn = null;
+    this.activeLiveUrl = null;
+    await this.launchOrRestart(variant);
+  }
+
+  async wakeMajorana(): Promise<WakeMajoranaResult> {
+    // Layer 1: Try live HTTP backend route POST /api/majorana/wake
+    const targetBase = this.activeLiveUrl || this.activeConn?.url || null;
+    if (targetBase) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10_000);
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (this.activeConn?.token) {
+          headers.Authorization = `token ${this.activeConn.token}`;
+          headers['X-Colab-Runtime-Proxy-Token'] = this.activeConn.token;
+        }
+        const res = await fetch(`${targetBase.replace(/\/$/, '')}/api/majorana/wake`, {
+          method: 'POST',
+          headers,
+          body: '{}',
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = (await res.json()) as {
+            ok?: boolean;
+            status?: string;
+            endpoint?: string;
+            detail?: string;
+          };
+          return {
+            ok: !!data.ok,
+            via: 'api',
+            detail:
+              data.detail ||
+              (data.endpoint ? `${data.status || 'awake'} (${data.endpoint})` : data.status || 'ok'),
+          };
+        }
+      } catch {
+        // Fall through to headless Colab execution fallback.
+      }
+    }
+
+    // Layer 2: Headless Colab executeCode fallback
+    await this.auth.getAccessToken();
+    let rtId = this.activeRuntimeId;
+    if (!rtId) {
+      const runtimes = await this.colab.listRuntimes();
+      const running = runtimes.find((r) => r.state === 'RUNNING');
+      if (!running) {
+        return {
+          ok: false,
+          via: 'colab_exec',
+          detail: 'No active Colab runtime found. Launch Valley first.',
+        };
+      }
+      rtId = running.runtimeId;
+      this.activeRuntimeId = rtId;
+      this.activeConn = running.connectionInfo ?? this.activeConn;
+    }
+
+    const execRes = await this.colab.executeCode(rtId, WAKE_MAJORANA_PYTHON);
+    if (execRes.status === 'ERROR') {
+      return {
+        ok: false,
+        via: 'colab_exec',
+        detail: execRes.stderr || execRes.stdout || 'Colab wake execution failed.',
+      };
+    }
+
+    try {
+      const lines = execRes.stdout.trim().split(/\r?\n/).filter(Boolean);
+      const parsed = JSON.parse(lines[lines.length - 1] || '{}') as {
+        ok?: boolean;
+        status?: string;
+        detail?: string;
+      };
+      return {
+        ok: !!parsed.ok,
+        via: 'colab_exec',
+        detail: parsed.detail || parsed.status || 'Checked via Colab',
+      };
+    } catch {
+      return {
+        ok: true,
+        via: 'colab_exec',
+        detail: execRes.stdout.trim().slice(0, 180) || 'Wake ping sent via Colab',
+      };
+    }
+  }
+
+  async listOldBackups(): Promise<OldBackupItem[]> {
+    const files = await this.drive.listOldBackups();
+    return files.map((f) => ({
+      id: f.id,
+      name: f.name,
+      size: f.size,
+      modifiedTime: f.modifiedTime,
+    }));
+  }
+
+  async trashOldBackups(fileIds: string[]): Promise<TrashBackupsSummary> {
+    return this.drive.trashOldBackups(fileIds);
   }
 
   async autoProvisionAndLaunch(
@@ -181,8 +380,10 @@ export class ValleyLauncher {
     await this.auth.getAccessToken();
 
     const runtimes = await this.colab.listRuntimes();
-    const running = runtimes.find((r) => r.state === 'RUNNING');
-    const rt = running ?? (await this.colab.createRuntime('GPU'));
+    const running = runtimes.find(
+      (r) => r.state === 'RUNNING' && r.variant === this.selectedVariant
+    );
+    const rt = running ?? (await this.colab.createRuntime(this.selectedVariant));
     this.activeRuntimeId = rt.runtimeId;
 
     const conn = rt.connectionInfo ?? (await this.colab.getConnectionInfo(rt.runtimeId));
@@ -201,6 +402,7 @@ export class ValleyLauncher {
     });
 
     await this.waitForTunnelReachable(liveUrl);
+    this.activeLiveUrl = liveUrl;
     this.watchdog.start(rt.runtimeId, conn, liveUrl);
     this.onReady(liveUrl);
     return liveUrl;

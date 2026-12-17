@@ -4,11 +4,31 @@ import type { DriveStorageMode } from '../colab/types';
 const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_BASE = 'https://www.googleapis.com/upload/drive/v3';
 
+const PROTECTED_LIVE_FILES = new Set([
+  'app_v16.py',
+  'valley_v16.html',
+  'majorana_brain.py',
+  'autosim_engine.py',
+  'role_skills_manifest.json',
+  'models.json',
+  'secrets.json',
+  'repos.json',
+]);
+
 export interface DriveFileMeta {
   id: string;
   name: string;
   mimeType: string;
   modifiedTime?: string;
+}
+
+export interface DriveBackupFileMeta extends DriveFileMeta {
+  size?: string;
+}
+
+export interface TrashBackupsResult {
+  trashed: string[];
+  failed: Array<{ id: string; error: string }>;
 }
 
 /**
@@ -53,6 +73,66 @@ export class DriveStorage {
     if (!res.ok) throw new Error(`Drive list failed: ${res.status}`);
     const data = (await res.json()) as { files?: DriveFileMeta[] };
     return data.files ?? [];
+  }
+
+  /**
+   * Lists recoverable old backup files prefixed with `deletemenow_` only.
+   * Strictly excludes protected live factory files client-side.
+   */
+  async listOldBackups(): Promise<DriveBackupFileMeta[]> {
+    const params = new URLSearchParams({
+      spaces: this.spaces,
+      q: "trashed = false and name contains 'deletemenow_'",
+      fields: 'files(id,name,mimeType,modifiedTime,size)',
+      pageSize: '100',
+    });
+    const res = await fetch(`${DRIVE_API_BASE}/files?${params.toString()}`, {
+      headers: await this.headers(),
+    });
+    if (!res.ok) throw new Error(`Drive backup scan failed: ${res.status}`);
+    const data = (await res.json()) as { files?: DriveBackupFileMeta[] };
+    return (data.files ?? []).filter(
+      (f) =>
+        typeof f.name === 'string' &&
+        f.name.startsWith('deletemenow_') &&
+        !PROTECTED_LIVE_FILES.has(f.name)
+    );
+  }
+
+  /**
+   * Moves ONLY verified `deletemenow_*` files to Google Drive Trash via PATCH `{ trashed: true }`.
+   * NEVER issues HTTP DELETE — files remain recoverable in Drive Trash for 30 days.
+   */
+  async trashOldBackups(fileIds: string[]): Promise<TrashBackupsResult> {
+    const verified = await this.listOldBackups();
+    const allowedIds = new Set(verified.map((f) => f.id));
+
+    const trashed: string[] = [];
+    const failed: Array<{ id: string; error: string }> = [];
+
+    for (const id of fileIds) {
+      if (!allowedIds.has(id)) {
+        failed.push({ id, error: 'Skipped: not a verified deletemenow_* backup.' });
+        continue;
+      }
+      try {
+        const res = await fetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: await this.headers({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ trashed: true }),
+        });
+        if (!res.ok) {
+          const body = await res.text().catch(() => '');
+          failed.push({ id, error: `HTTP ${res.status}: ${body.slice(0, 120)}` });
+        } else {
+          trashed.push(id);
+        }
+      } catch (err) {
+        failed.push({ id, error: err instanceof Error ? err.message : 'Network error' });
+      }
+    }
+
+    return { trashed, failed };
   }
 
   async readTextFile(fileId: string): Promise<string> {

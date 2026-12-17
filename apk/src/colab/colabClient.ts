@@ -372,14 +372,49 @@ export class ColabClient {
       .filter(Boolean)
       .join('\n');
     const sc = res.structuredContent;
-    const isErr = !!res.isError || sc?.status === 'ERROR';
+
+    // Colab MCP often returns a JSON object string inside content[0].text containing
+    // stdout/stderr/executionError even when isError is false.
+    let parsedText: {
+      session?: string;
+      executionId?: string;
+      stdout?: string;
+      stderr?: string;
+      output?: string;
+      executionError?: { name?: string; value?: string; traceback?: string[] };
+    } | null = null;
+    if (textParts.trim().startsWith('{')) {
+      try {
+        parsedText = JSON.parse(textParts);
+      } catch {
+        parsedText = null;
+      }
+    }
+
+    const execErr = parsedText?.executionError;
+    const errSummary = execErr
+      ? (() => {
+          const tb = Array.isArray(execErr.traceback)
+            ? execErr.traceback.map((l) => l.replace(/\x1b\[[0-9;]*m/g, '').trim()).filter(Boolean)
+            : [];
+          const tail = tb.length > 0 ? tb[tb.length - 1] : '';
+          return execErr.value || tail || `${execErr.name || 'ExecutionError'}`;
+        })()
+      : '';
+
+    const isErr = !!res.isError || sc?.status === 'ERROR' || !!execErr;
+    const resolvedStdout = sc?.stdout ?? parsedText?.stdout ?? parsedText?.output ?? (isErr ? '' : textParts);
+    const resolvedStderr =
+      sc?.stderr ??
+      (execErr ? errSummary : parsedText?.stderr) ??
+      (isErr ? textParts : '');
 
     return {
-      sessionId: sc?.session || opts?.sessionId || '',
-      executionId: sc?.executionId || executionId,
+      sessionId: sc?.session || parsedText?.session || opts?.sessionId || '',
+      executionId: sc?.executionId || parsedText?.executionId || executionId,
       status: isErr ? 'ERROR' : 'COMPLETED',
-      stdout: sc?.stdout ?? (isErr ? '' : textParts),
-      stderr: sc?.stderr ?? (isErr ? textParts : ''),
+      stdout: resolvedStdout,
+      stderr: resolvedStderr,
     };
   }
 

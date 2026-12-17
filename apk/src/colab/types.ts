@@ -1,5 +1,7 @@
 export type FlavorKey = 'personal' | 'public';
 
+export type RuntimeVariant = 'DEFAULT' | 'GPU' | 'TPU';
+
 export type DriveStorageMode = 'cold_drive_visible' | 'app_data_folder';
 
 export interface RuntimeSpecKey {

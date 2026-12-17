@@ -2552,7 +2552,7 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
-        if path not in ("/api/agent/override", "/api/repos/delete", "/api/files/delete", "/api/repos/pull", "/api/hitl", "/api/gmail/config", "/api/gmail/test", "/api/evolve", "/api/evolve/apply", "/api/agy/prefs", "/api/valley/preset", "/api/media/analyze", "/api/inkmai/chat", "/api/repos/push-drive", "/api/autosim/start", "/api/autosim/step", "/api/autosim/branch", "/api/autosim/auto", "/api/handover", "/api/terminal/exec"):
+        if path not in ("/api/agent/override", "/api/repos/delete", "/api/files/delete", "/api/repos/pull", "/api/hitl", "/api/gmail/config", "/api/gmail/test", "/api/evolve", "/api/evolve/apply", "/api/agy/prefs", "/api/valley/preset", "/api/media/analyze", "/api/inkmai/chat", "/api/repos/push-drive", "/api/autosim/start", "/api/autosim/step", "/api/autosim/branch", "/api/autosim/auto", "/api/handover", "/api/terminal/exec", "/api/majorana/wake"):
             if V16_ROUTES.handle_post(self):
                 return
         touch_activity()
@@ -3186,6 +3186,60 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
             except Exception as exc:
                 set_op_progress("autosim-auto", f"AutoSim error: {exc}", 0, "error", str(exc), active=False)
                 return self._json({"ok": False, "error": str(exc)}, 500)
+
+        if path == "/api/majorana/wake":
+            def _probe_local(url: str) -> bool:
+                try:
+                    with urllib.request.urlopen(url, timeout=2) as resp:
+                        return 200 <= resp.status < 300
+                except Exception:
+                    return False
+
+            def _send_wake(payload: dict):
+                raw = json.dumps(payload).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            try:
+                for probe_url, base_ep in (
+                    ("http://127.0.0.1:11434/api/tags", "http://127.0.0.1:11434"),
+                    ("http://127.0.0.1:8000/v1/models", "http://127.0.0.1:8000"),
+                ):
+                    if _probe_local(probe_url):
+                        return _send_wake({"ok": True, "status": "already_awake", "endpoint": base_ep})
+
+                if shutil.which("ollama"):
+                    subprocess.Popen(
+                        ["ollama", "serve"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        start_new_session=True,
+                    )
+                    for _ in range(16):
+                        if _probe_local("http://127.0.0.1:11434/api/tags"):
+                            return _send_wake({
+                                "ok": True,
+                                "status": "woke_ollama",
+                                "endpoint": "http://127.0.0.1:11434",
+                            })
+                        time.sleep(0.5)
+
+                return _send_wake({
+                    "ok": False,
+                    "status": "not_running",
+                    "detail": "No local Ollama/vLLM daemon detected on 11434 or 8000.",
+                })
+            except Exception as exc:
+                return _send_wake({
+                    "ok": False,
+                    "status": "not_running",
+                    "detail": f"Wake check failed safely: {exc}",
+                })
 
         if path == "/api/handover":
             try:
