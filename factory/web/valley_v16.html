@@ -12927,5 +12927,485 @@ html[data-theme="void"] {
 })();
 </script>
 <!-- VALLEY_WIN11_WM_END -->
+
+<style id="v16-ios18-glass-css">
+/* === v16.13 iOS 18 Warm Sumi-e Frosted Glassmorphism + Contrast & Mobile Ergonomics === */
+:root {
+  --glass-washi-bg: rgba(251, 249, 244, 0.68);
+  --glass-washi-card: rgba(255, 253, 248, 0.72);
+  --glass-washi-input: rgba(255, 255, 255, 0.86);
+  --glass-washi-border: rgba(23, 21, 18, 0.12);
+  --glass-washi-rim: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  --glass-ink-1: #171512;
+  --glass-ink-2: #4A443C;
+  --glass-ink-3: #6B6358;
+  --glass-gold-ink: #8C5E10;
+  --glass-jade-ink: #14532D;
+}
+
+body.dark-theme,
+html[data-theme="dark"],
+html.dark {
+  --glass-washi-bg: rgba(20, 19, 17, 0.72);
+  --glass-washi-card: rgba(31, 29, 26, 0.74);
+  --glass-washi-input: rgba(18, 17, 15, 0.86);
+  --glass-washi-border: rgba(245, 241, 232, 0.14);
+  --glass-washi-rim: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --glass-ink-1: #F5F1E8;
+  --glass-ink-2: #C8C0B4;
+  --glass-ink-3: #9D9589;
+  --glass-gold-ink: #E6B85C;
+  --glass-jade-ink: #7EE0A8;
+}
+
+/* 1. KEEP FLOATING ISLAND VISIBLE BEHIND EVERY TAB ON MOBILE PORTRAIT */
+@media (max-width: 900px) and (orientation: portrait), (max-width: 639px) {
+  .app-shell[data-mobile-tab="dispatch"] .stage-pane,
+  .app-shell[data-mobile-tab="build"] .stage-pane,
+  .app-shell[data-mobile-tab="runs"] .stage-pane,
+  .app-shell[data-mobile-tab="os"] .stage-pane,
+  .app-shell[data-mobile-tab="files"] .stage-pane {
+    display: flex !important;
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 1 !important;
+    pointer-events: none !important;
+  }
+
+  .app-shell[data-mobile-tab="dispatch"] .sidebar-pane,
+  .app-shell[data-mobile-tab="build"] .sidebar-pane,
+  .app-shell[data-mobile-tab="runs"] .sidebar-pane,
+  .app-shell[data-mobile-tab="os"] .sidebar-pane,
+  .app-shell[data-mobile-tab="files"] .sidebar-pane {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 40 !important;
+    background: var(--glass-washi-bg) !important;
+    backdrop-filter: blur(22px) saturate(185%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
+    box-shadow: var(--glass-washi-rim) !important;
+  }
+
+  /* Bottom dock clearance so Dispatch to Foreman / Save buttons are NEVER cut off */
+  .sidebar-pane .os-panel,
+  #panel-build,
+  #panel-runs,
+  #panel-os {
+    padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* Roomier, touch-friendly textareas & inputs */
+  #osEditorArea {
+    min-height: 180px !important;
+    font-size: 13.5px !important;
+    line-height: 1.5 !important;
+    padding: 12px !important;
+  }
+  #osEditorArea2 {
+    min-height: 115px !important;
+    font-size: 13.5px !important;
+    line-height: 1.5 !important;
+    padding: 12px !important;
+  }
+  #taskPromptInput {
+    min-height: 108px !important;
+    font-size: 14.5px !important;
+    line-height: 1.45 !important;
+    padding: 12px !important;
+  }
+  #v16TakeoverText {
+    min-height: 115px !important;
+    font-size: 13.5px !important;
+    line-height: 1.45 !important;
+    padding: 12px !important;
+  }
+  #v16SteerInput,
+  #f4-cmd-in {
+    min-height: 44px !important;
+    font-size: 14.5px !important;
+    padding: 10px 14px !important;
+  }
+}
+
+/* 2. FROSTED iOS 18 GLASSMORPHISM ON EVERY SHEET, CARD & MODAL */
+.valley-card,
+.f3-card,
+.v16-card {
+  background: var(--glass-washi-card) !important;
+  backdrop-filter: blur(18px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(175%) !important;
+  border: 1px solid var(--glass-washi-border) !important;
+  box-shadow: var(--glass-washi-rim), 0 8px 24px rgba(23, 21, 18, 0.06) !important;
+  border-radius: 18px !important;
+}
+
+#f1-island-modal,
+#f3-research-modal,
+#f4-terminal-modal {
+  background: rgba(23, 21, 18, 0.22) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+
+#f1-island-modal .f1-island,
+#f3-research-modal .f3-shell,
+#f4-terminal-modal .f4-shell,
+#v16-drawer {
+  background: var(--glass-washi-bg) !important;
+  backdrop-filter: blur(26px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(190%) !important;
+  border: 1px solid var(--glass-washi-border) !important;
+  box-shadow: var(--glass-washi-rim), 0 24px 60px rgba(23, 21, 18, 0.20) !important;
+  color: var(--glass-ink-1) !important;
+}
+
+#f3-research-modal .f3-shell,
+#v16-drawer .v16-body {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* 3. FIX LIGHT-MODE (WASHI) WHITE-ON-LIGHT CONTRAST BUGS */
+#f1-island-modal .f1-island-title {
+  color: var(--glass-ink-1) !important;
+  font-weight: 800 !important;
+}
+#f1-island-modal .f1-bldg {
+  background: var(--glass-washi-card) !important;
+  border: 1px solid var(--glass-washi-border) !important;
+  color: var(--glass-ink-1) !important;
+  box-shadow: var(--glass-washi-rim) !important;
+}
+#f1-island-modal .f1-bldg strong {
+  color: var(--glass-ink-1) !important;
+  font-weight: 700 !important;
+}
+#f1-island-modal .f1-bldg span {
+  color: var(--glass-ink-2) !important;
+}
+#f1-island-modal .f1-bldg svg {
+  color: var(--glass-ink-1) !important;
+}
+
+/* Fix unreadable G0 AFLOW AUTO white/mint-on-light badge */
+.arch-gear-badge {
+  color: var(--glass-gold-ink) !important;
+  background: rgba(196, 145, 47, 0.18) !important;
+  border-color: rgba(196, 145, 47, 0.55) !important;
+}
+.arch-gear-badge.auto-mode {
+  background: rgba(46, 125, 91, 0.18) !important;
+  color: var(--glass-jade-ink) !important;
+  border-color: rgba(46, 125, 91, 0.55) !important;
+  box-shadow: none !important;
+}
+
+/* Fix AutoSim Research Lab pale yellow & pale grey text in Washi light mode */
+#f3-research-modal strong {
+  color: var(--glass-ink-1) !important;
+}
+#f3-research-modal .rlab-label,
+#f3-research-modal .f3-shell > div:first-child div {
+  color: var(--glass-ink-2) !important;
+}
+#f3-research-modal .rlab-btn.sec {
+  background: var(--glass-washi-input) !important;
+  color: var(--glass-ink-1) !important;
+  border: 1px solid var(--glass-washi-border) !important;
+}
+#f3-research-modal .rlab-select,
+#f3-research-modal input,
+.form-textarea,
+.form-control,
+.v16-input,
+.v16-textarea {
+  background: var(--glass-washi-input) !important;
+  color: var(--glass-ink-1) !important;
+  border: 1px solid var(--glass-washi-border) !important;
+}
+#f3-research-modal .rlab-select::placeholder,
+#f3-research-modal input::placeholder,
+.form-textarea::placeholder,
+.v16-input::placeholder,
+.v16-textarea::placeholder {
+  color: var(--glass-ink-3) !important;
+  opacity: 1 !important;
+}
+
+/* Keep code/terminal/chart wells intentionally dark with crisp light text */
+#f4-term-out,
+#f4-ed-text,
+#v16LogBox,
+#f3-report-pre {
+  background: #1A1917 !important;
+  color: #F5F1E8 !important;
+}
+
+/* 4. INK MAI SUPERVISOR CHAT (#v17InkMaiDrawer) — iOS 18 GLASS + CLEAN 2-ROW HEADER + ROOMY COMPOSER */
+#v17InkMaiDrawer {
+  background: var(--glass-washi-bg) !important;
+  backdrop-filter: blur(28px) saturate(195%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(195%) !important;
+  border: 1px solid var(--glass-washi-border) !important;
+  box-shadow: var(--glass-washi-rim), 0 24px 64px rgba(23, 21, 18, 0.24) !important;
+  border-radius: 24px !important;
+  color: var(--glass-ink-1) !important;
+}
+
+#v17InkMaiDrawer .v17-im-hdr {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  padding: 14px 14px 10px !important;
+  border-bottom: 1px solid var(--glass-washi-border) !important;
+  background: transparent !important;
+}
+
+#v17InkMaiDrawer .v17-im-brand {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  padding-right: 40px !important;
+}
+
+#v17InkMaiDrawer .v17-im-title {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  gap: 2px !important;
+}
+
+#v17InkMaiDrawer .v17-im-title strong {
+  font-size: 15.5px !important;
+  font-weight: 800 !important;
+  color: var(--glass-ink-1) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+#v17InkMaiDrawer #v17InkMaiStatus {
+  font-size: 11.5px !important;
+  color: var(--glass-ink-2) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+#v17InkMaiDrawer .v17-im-hbtns {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+  width: 100% !important;
+}
+
+#v17InkMaiDrawer .v17-im-pill {
+  background: var(--glass-washi-card) !important;
+  color: var(--glass-ink-1) !important;
+  border: 1px solid var(--glass-washi-border) !important;
+  border-radius: 999px !important;
+  padding: 6px 11px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+}
+
+#v17InkMaiDrawer .v17-im-pill.on {
+  background: rgba(196, 145, 47, 0.22) !important;
+  border-color: rgba(196, 145, 47, 0.55) !important;
+  color: var(--glass-gold-ink) !important;
+}
+
+#v17InkMaiDrawer #v17InkMaiClose {
+  position: absolute !important;
+  top: 12px !important;
+  right: 12px !important;
+  width: 32px !important;
+  height: 32px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 50% !important;
+  font-size: 14px !important;
+}
+
+#v17InkMaiDrawer .v17-im-foot {
+  padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+  border-top: 1px solid var(--glass-washi-border) !important;
+  background: rgba(251, 249, 244, 0.48) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+}
+
+body.dark-theme #v17InkMaiDrawer .v17-im-foot,
+html[data-theme="dark"] #v17InkMaiDrawer .v17-im-foot {
+  background: rgba(20, 19, 17, 0.55) !important;
+}
+
+#v17InkMaiDrawer .v17-im-row {
+  display: flex !important;
+  align-items: flex-end !important;
+  gap: 8px !important;
+}
+
+#v17InkMaiDrawer #v17InkMaiInput {
+  flex: 1 1 auto !important;
+  min-height: 46px !important;
+  max-height: 128px !important;
+  padding: 11px 14px !important;
+  font-size: 15px !important;
+  line-height: 1.4 !important;
+  border-radius: 18px !important;
+  background: var(--glass-washi-input) !important;
+  color: var(--glass-ink-1) !important;
+  border: 1px solid var(--glass-washi-border) !important;
+  resize: none !important;
+  overflow-y: auto !important;
+  box-sizing: border-box !important;
+}
+
+#v17InkMaiDrawer #v17InkMaiInput::placeholder {
+  color: var(--glass-ink-3) !important;
+  opacity: 1 !important;
+}
+
+#v17InkMaiDrawer #v17InkMaiMic {
+  width: 44px !important;
+  height: 44px !important;
+  flex: 0 0 44px !important;
+  border-radius: 50% !important;
+  background: var(--glass-washi-card) !important;
+  color: var(--glass-ink-1) !important;
+  border: 1px solid var(--glass-washi-border) !important;
+}
+
+#v17InkMaiDrawer #v17InkMaiSend {
+  height: 44px !important;
+  padding: 0 18px !important;
+  border-radius: 18px !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  flex: 0 0 auto !important;
+}
+
+#v17InkMaiDrawer .v17-im-sub {
+  margin-top: 8px !important;
+  font-size: 11.5px !important;
+  color: var(--glass-ink-2) !important;
+}
+
+/* 5. OPEN NOTEBOOK BUTTON STYLING */
+#v16-open-notebook-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+</style>
+<script id="v16-ios18-glass-js">
+(function () {
+  // 1. Auto-grow Ink Mai chat textarea smoothly on Android & Desktop
+  function wireInkMaiAutoGrow() {
+    var ta = document.getElementById("v17InkMaiInput");
+    if (!ta || ta.dataset.autogrowWired) return;
+    ta.dataset.autogrowWired = "1";
+    var resize = function () {
+      ta.style.height = "auto";
+      var next = Math.min(Math.max(ta.scrollHeight, 46), 128);
+      ta.style.height = next + "px";
+    };
+    ta.addEventListener("input", resize);
+    ta.addEventListener("focus", function () {
+      setTimeout(function () {
+        try { ta.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (_) {}
+      }, 220);
+    });
+    resize();
+  }
+
+  // 2. Open Colab Notebook button (Personal or User-Configurable URL)
+  var DEFAULT_NOTEBOOK_URL = "https://colab.research.google.com/#recent=true";
+  function openColabNotebook(editUrl) {
+    var saved = "";
+    try { saved = localStorage.getItem("valley_notebook_url") || ""; } catch (_) {}
+    var url = saved || DEFAULT_NOTEBOOK_URL;
+    if (editUrl) {
+      var entered = window.prompt("Colab Notebook URL (leave blank to reset):", url);
+      if (entered === null) return;
+      entered = entered.trim();
+      try {
+        if (entered) localStorage.setItem("valley_notebook_url", entered);
+        else localStorage.removeItem("valley_notebook_url");
+      } catch (_) {}
+      url = entered || DEFAULT_NOTEBOOK_URL;
+    }
+    window.open(url, "_blank", "noopener");
+  }
+
+  function injectOpenNotebookButtons() {
+    // A. Add compact Open Notebook button inside the M4N Valley Quick Hub
+    var buildings = document.querySelector("#f1-island-modal .f1-buildings");
+    if (buildings && !document.getElementById("v16-hub-notebook-btn")) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.id = "v16-hub-notebook-btn";
+      b.className = "f1-bldg";
+      b.setAttribute("data-tip", "Open Colab Notebook (long-press to change URL)");
+      b.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/>' +
+        '<path d="M8 7h7M8 11h7" stroke="#d4a64a" stroke-width="1.6"/>' +
+        '<path d="M4 17.5h15" opacity="0.45"/></svg>' +
+        '<strong>Notebook</strong><span>Edit Colab APIs</span>';
+      var lpTimer = null;
+      var lpFired = false;
+      b.addEventListener("pointerdown", function () {
+        lpFired = false;
+        lpTimer = setTimeout(function () { lpFired = true; openColabNotebook(true); }, 550);
+      });
+      b.addEventListener("pointerup", function () { if (lpTimer) clearTimeout(lpTimer); });
+      b.addEventListener("pointercancel", function () { if (lpTimer) clearTimeout(lpTimer); });
+      b.addEventListener("click", function () {
+        if (lpFired) return;
+        openColabNotebook(false);
+      });
+      buildings.appendChild(b);
+    }
+
+    // B. Also add a compact Notebook chip in the top-left HUD bar if present
+    var topLeft = document.getElementById("f1-top-left");
+    if (topLeft && !document.getElementById("v16-open-notebook-btn")) {
+      var nb = document.createElement("button");
+      nb.type = "button";
+      nb.id = "v16-open-notebook-btn";
+      nb.className = "f1-chip sym-icon-btn";
+      nb.setAttribute("data-tip", "Open Colab Notebook");
+      nb.setAttribute("aria-label", "Open Colab Notebook");
+      nb.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:17px;height:17px;">' +
+        '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/>' +
+        '<path d="M8 7h7M8 11h7" stroke="#d4a64a" stroke-width="1.7"/></svg>';
+      nb.addEventListener("click", function () { openColabNotebook(false); });
+      topLeft.appendChild(nb);
+    }
+  }
+
+  function init() {
+    wireInkMaiAutoGrow();
+    injectOpenNotebookButtons();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
 </body>
 </html>
