@@ -1,6 +1,7 @@
 import releaseManifest from '../release/release_manifest.json';
 import { ValleyLauncher } from './app/launcher';
 import type { CloudConfig } from './bridge/valleyBridge';
+import { buildValleyBootstrapCommand } from './colab/bootstrapScript';
 import type { FlavorConfig, FlavorKey } from './colab/types';
 
 declare const __VALLEY_FLAVOR__: FlavorKey;
@@ -37,23 +38,6 @@ function saveStoredCloudConfig(cfg: CloudConfig): void {
   }
 }
 
-function buildBootstrapCommand(coldFolderPath: string | null): string {
-  const coldDir = coldFolderPath
-    ? `/content/drive/MyDrive/${coldFolderPath}`
-    : '/content/cold/factory';
-  return [
-    'import os, subprocess',
-    `cold = ${JSON.stringify(coldDir)}`,
-    'os.makedirs("/content/hot", exist_ok=True)',
-    'os.makedirs(cold, exist_ok=True)',
-    'env = dict(os.environ)',
-    'env["VALLEY_COLD"] = cold',
-    'env["VALLEY_HOT"] = "/content/hot"',
-    'subprocess.Popen(["python3", os.path.join(cold, "app_v16.py")], env=env, start_new_session=True)',
-    'print("VALLEY_BOOTSTRAPPED")',
-  ].join('\n');
-}
-
 function bootstrapNativeBridge(): void {
   const key: FlavorKey = __VALLEY_FLAVOR__ === 'personal' ? 'personal' : 'public';
   const config: FlavorConfig = __VALLEY_FLAVOR_CONFIG__;
@@ -73,7 +57,9 @@ function bootstrapNativeBridge(): void {
       gcpProjectId,
       webClientId,
       releaseBaseUrl,
-      bootstrapCommand: buildBootstrapCommand(config.coldFolderPath),
+      bootstrapCommand: buildValleyBootstrapCommand({
+        coldFolderPath: config.coldFolderPath,
+      }),
       onCloudConfigChanged: saveStoredCloudConfig,
     },
     (status) => {

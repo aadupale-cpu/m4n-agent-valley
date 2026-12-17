@@ -2,9 +2,21 @@ export type FlavorKey = 'personal' | 'public';
 
 export type DriveStorageMode = 'cold_drive_visible' | 'app_data_folder';
 
+export interface RuntimeSpecKey {
+  variant: 'VARIANT_UNSPECIFIED' | 'VARIANT_CPU' | 'VARIANT_GPU' | 'VARIANT_TPU' | string;
+  accelerator: string;
+  shape: 'SHAPE_UNSPECIFIED' | 'SHAPE_STANDARD' | 'SHAPE_HIGHMEM' | string;
+}
+
+export interface RuntimeSpecEntry {
+  key: RuntimeSpecKey;
+  eligible?: boolean;
+}
+
 export interface ColabConnectionInfo {
   url: string;
   token: string;
+  expireTime?: string;
   expiresAtIso: string;
 }
 
@@ -13,6 +25,7 @@ export interface ColabRuntime {
   runtimeId: string;
   state: 'CREATING' | 'RUNNING' | 'STOPPING' | 'STOPPED' | 'ERROR' | 'UNKNOWN';
   variant: 'DEFAULT' | 'GPU' | 'TPU';
+  runtimeSpec?: RuntimeSpecKey;
   connectionInfo?: ColabConnectionInfo;
 }
 

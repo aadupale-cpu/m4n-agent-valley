@@ -13,6 +13,11 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
     cleartext: false,
+    allowNavigation: [
+      '*.trycloudflare.com',
+      '*.colab.dev',
+      '*.googleusercontent.com',
+    ],
   },
   android: {
     allowMixedContent: false,

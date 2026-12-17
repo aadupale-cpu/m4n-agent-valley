@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { AuthClient } from '../auth/authClient';
 import { mountValleyBridge, type CloudConfig, type OnboardingStepCallback } from '../bridge/valleyBridge';
+import { extractLiveUrl } from '../colab/bootstrapScript';
 import { ColabClient } from '../colab/colabClient';
 import type { ColabConnectionInfo, FlavorConfig, FlavorKey, WatchdogStatus } from '../colab/types';
 import { DriveStorage } from '../drive/driveStorage';
@@ -96,6 +97,38 @@ export class ValleyLauncher {
     return updated;
   }
 
+  /**
+   * For personal flavor on headless API runtimes (no drive.mount), best-effort syncs
+   * secrets.json / models.json / repos.json from the user's visible Drive into /content/cold/factory/.
+   */
+  private async syncPersonalDriveConfigs(runtimeId: string): Promise<void> {
+    if (this.env.flavorKey !== 'personal') return;
+    try {
+      const wanted = ['secrets.json', 'models.json', 'repos.json'];
+      const payload: Record<string, string> = {};
+      for (const fname of wanted) {
+        const matches = await this.drive.listFiles(fname);
+        const exact = matches.find((m) => m.name === fname);
+        if (exact) {
+          payload[fname] = await this.drive.readTextFile(exact.id);
+        }
+      }
+      if (Object.keys(payload).length === 0) return;
+      const syncCode = [
+        'import json, os',
+        'os.makedirs("/content/cold/factory", exist_ok=True)',
+        `_files = json.loads(${JSON.stringify(JSON.stringify(payload))})`,
+        'for _name, _content in _files.items():',
+        '    with open(os.path.join("/content/cold/factory", _name), "w", encoding="utf-8") as _f:',
+        '        _f.write(_content)',
+        'print(f"SYNCED_PERSONAL_CONFIGS={len(_files)}")',
+      ].join('\n');
+      await this.colab.executeCode(runtimeId, syncCode);
+    } catch {
+      // Non-fatal: app_v16.py still boots cleanly even without Drive config files.
+    }
+  }
+
   async launchOrRestart(): Promise<string> {
     await this.auth.getAccessToken();
     const runtimes = await this.colab.listRuntimes();
@@ -103,14 +136,25 @@ export class ValleyLauncher {
     const rt = running ?? (await this.colab.createRuntime('GPU'));
     this.activeRuntimeId = rt.runtimeId;
 
-    const conn = await this.colab.getConnectionInfo(rt.runtimeId);
+    const conn = rt.connectionInfo ?? (await this.colab.getConnectionInfo(rt.runtimeId));
     this.activeConn = conn;
 
-    // Launch app_v16.py detached on the Colab runtime.
-    await this.colab.executeCode(rt.runtimeId, this.env.bootstrapCommand);
+    await this.syncPersonalDriveConfigs(rt.runtimeId);
 
-    this.watchdog.start(rt.runtimeId, conn);
-    const liveUrl = `${conn.url.replace(/\/$/, '')}/valley_v16.html`;
+    // Stage factory stack if needed, start app_v16.py on port 8765, and open cloudflared HTTPS tunnel.
+    const execRes = await this.colab.executeCode(rt.runtimeId, this.env.bootstrapCommand);
+    if (execRes.status === 'ERROR') {
+      throw new Error(execRes.stderr || execRes.stdout || 'Colab bootstrap execution failed.');
+    }
+
+    const liveUrl = extractLiveUrl(execRes.stdout);
+    if (!liveUrl) {
+      throw new Error(
+        `Colab server bootstrapped without emitting a tunnel URL. Output: ${(execRes.stdout || execRes.stderr).slice(0, 280)}`
+      );
+    }
+
+    this.watchdog.start(rt.runtimeId, conn, liveUrl);
     this.onReady(liveUrl);
     return liveUrl;
   }
@@ -127,7 +171,7 @@ export class ValleyLauncher {
     const rt = running ?? (await this.colab.createRuntime('GPU'));
     this.activeRuntimeId = rt.runtimeId;
 
-    const conn = await this.colab.getConnectionInfo(rt.runtimeId);
+    const conn = rt.connectionInfo ?? (await this.colab.getConnectionInfo(rt.runtimeId));
     this.activeConn = conn;
 
     const liveUrl = await runAutoProvision({
@@ -142,7 +186,7 @@ export class ValleyLauncher {
       },
     });
 
-    this.watchdog.start(rt.runtimeId, conn);
+    this.watchdog.start(rt.runtimeId, conn, liveUrl);
     this.onReady(liveUrl);
     return liveUrl;
   }

@@ -22,6 +22,7 @@ export class RuntimeWatchdog {
 
   private runtimeId: string | null = null;
   private conn: ColabConnectionInfo | null = null;
+  private liveBaseUrl: string | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   private checkpointTimer: ReturnType<typeof setInterval> | null = null;
@@ -40,10 +41,11 @@ export class RuntimeWatchdog {
     this.cb = cb;
   }
 
-  start(runtimeId: string, conn: ColabConnectionInfo): void {
+  start(runtimeId: string, conn: ColabConnectionInfo, liveUrl?: string): void {
     this.stop();
     this.runtimeId = runtimeId;
     this.conn = conn;
+    this.liveBaseUrl = (liveUrl || conn.url).replace(/\/$/, '');
     this.status = {
       healthy: true,
       lastHeartbeatIso: new Date().toISOString(),
@@ -83,12 +85,19 @@ export class RuntimeWatchdog {
     this.cb.onStatus({ ...this.status });
   }
 
+  private targetHeaders(extra?: Record<string, string>): Record<string, string> {
+    const h: Record<string, string> = { ...(extra ?? {}) };
+    if (this.conn && this.liveBaseUrl && this.liveBaseUrl.includes('.colab.dev')) {
+      h['X-Colab-Runtime-Proxy-Token'] = this.conn.token;
+    }
+    return h;
+  }
+
   async checkHeartbeat(): Promise<boolean> {
-    if (!this.conn) return false;
+    if (!this.liveBaseUrl) return false;
     try {
-      const base = this.conn.url.replace(/\/$/, '');
-      const res = await fetch(`${base}/api/health`, {
-        headers: { Authorization: `token ${this.conn.token}` },
+      const res = await fetch(`${this.liveBaseUrl}/api/health`, {
+        headers: this.targetHeaders(),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
@@ -122,15 +131,11 @@ export class RuntimeWatchdog {
   }
 
   async triggerCheckpoint(): Promise<void> {
-    if (!this.conn) return;
+    if (!this.liveBaseUrl) return;
     try {
-      const base = this.conn.url.replace(/\/$/, '');
-      const res = await fetch(`${base}/api/handover`, {
+      const res = await fetch(`${this.liveBaseUrl}/api/handover`, {
         method: 'POST',
-        headers: {
-          Authorization: `token ${this.conn.token}`,
-          'Content-Type': 'application/json',
-        },
+        headers: this.targetHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ source: 'apk_watchdog' }),
       });
       if (res.ok) {

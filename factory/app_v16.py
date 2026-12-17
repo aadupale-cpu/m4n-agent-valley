@@ -2137,11 +2137,19 @@ from pathlib import Path as _V16Path
 _V16_FACTORY_DIR = str(_V16Path(__file__).resolve().parent.parent)
 if _V16_FACTORY_DIR not in _v16_sys.path:
     _v16_sys.path.insert(0, _V16_FACTORY_DIR)
-from app_v16_routes import V16Routes
-V16_ROUTES = V16Routes(
-    cold_dir=os.environ.get("COLD", "/content/drive/MyDrive/colab_agent_workspace"),
-    hot_dir=os.environ.get("HOT", "/content/hot"),
-)
+try:
+    from app_v16_routes import V16Routes
+    V16_ROUTES = V16Routes(
+        cold_dir=os.environ.get("COLD", "/content/drive/MyDrive/colab_agent_workspace"),
+        hot_dir=os.environ.get("HOT", "/content/hot"),
+    )
+except ImportError:
+    class _NoopV16Routes:
+        def handle_get(self, _handler):
+            return False
+        def handle_post(self, _handler):
+            return False
+    V16_ROUTES = _NoopV16Routes()
 
 
 class FactoryHandler(http.server.BaseHTTPRequestHandler):
@@ -2163,8 +2171,15 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
 
-        if path in ("/", "/index.html"):
-            valley = pathlib.Path(__file__).with_name("valley_v16.html")
+        if path == "/api/health":
+            return self._json({"ok": True, "port": PORT, "version": "v16.0.0"})
+
+        if path in ("/", "/index.html", "/valley_v16.html"):
+            here = pathlib.Path(__file__).resolve().parent
+            valley = next(
+                (p for p in (here / "valley_v16.html", here / "web" / "valley_v16.html") if p.exists()),
+                here / "valley_v16.html",
+            )
             if not valley.exists():
                 alt = pathlib.Path("/content/drive/MyDrive/majoranawp/valley.html")
                 if alt.exists():

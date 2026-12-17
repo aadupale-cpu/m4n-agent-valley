@@ -1,3 +1,4 @@
+import { buildValleyBootstrapCommand, extractLiveUrl } from '../colab/bootstrapScript';
 import type { ColabClient } from '../colab/colabClient';
 import type { ColabConnectionInfo } from '../colab/types';
 import type { DriveStorage } from '../drive/driveStorage';
@@ -101,22 +102,23 @@ export async function runAutoProvision(opts: AutoProvisionOptions): Promise<stri
   }
   emit(2, 'done', `${keyNames.length} provider key(s) loaded in RAM`);
 
-  // Step 4 — Fetch core stack from pinned GitHub Release URL (Cell 4)
+  // Step 4 — Fetch core stack from public GitHub raw / pinned release (Cell 4)
   emit(3, 'running');
   const pullCode = [
-    'import os, urllib.request',
-    `base = ${JSON.stringify(opts.releaseBaseUrl.replace(/\/$/, ''))}`,
+    'import os, shutil, urllib.request',
+    'raw_base = "https://raw.githubusercontent.com/aadupale-cpu/m4n-agent-valley/main/factory"',
     'os.makedirs("/content/cold/factory/web", exist_ok=True)',
     'assets = {',
     '    "majorana_brain.py": "/content/cold/factory/majorana_brain.py",',
     '    "autosim_engine.py": "/content/cold/factory/autosim_engine.py",',
     '    "role_skills_manifest.json": "/content/cold/factory/role_skills_manifest.json",',
     '    "app_v16.py": "/content/cold/factory/app_v16.py",',
-    '    "valley_v16.html": "/content/cold/factory/web/valley_v16.html",',
+    '    "web/valley_v16.html": "/content/cold/factory/web/valley_v16.html",',
     '}',
-    'for name, dst in assets.items():',
-    '    if not os.path.exists(dst):',
-    '        urllib.request.urlretrieve(f"{base}/{name}", dst)',
+    'for rel, dst in assets.items():',
+    '    if not os.path.exists(dst) or os.path.getsize(dst) == 0:',
+    '        urllib.request.urlretrieve(f"{raw_base}/{rel}", dst)',
+    'shutil.copy2("/content/cold/factory/web/valley_v16.html", "/content/cold/factory/valley_v16.html")',
     'print(f"ready={len(assets)}")',
   ].join('\n');
   const pullRes = await opts.colab.executeCode(opts.runtimeId, pullCode);
@@ -152,20 +154,21 @@ export async function runAutoProvision(opts: AutoProvisionOptions): Promise<stri
   );
   emit(5, 'done', 'Heartbeat armed');
 
-  // Step 7 — One-Time Run detached launch
+  // Step 7 — One-Time Run detached launch + cloudflared HTTPS tunnel
   emit(6, 'running');
-  await opts.colab.executeCode(
+  const launchRes = await opts.colab.executeCode(
     opts.runtimeId,
-    [
-      'import subprocess, os',
-      'env = dict(os.environ)',
-      'env["VALLEY_COLD"] = "/content/cold/factory"',
-      'env["VALLEY_HOT"] = "/content/hot"',
-      'subprocess.Popen(["python3", "/content/cold/factory/app_v16.py"], env=env, start_new_session=True)',
-      'print("SERVER_STARTED")',
-    ].join('\n')
+    buildValleyBootstrapCommand({ coldFolderPath: null })
   );
-  const liveUrl = `${opts.conn.url.replace(/\/$/, '')}/valley_v16.html`;
+  if (launchRes.status === 'ERROR') {
+    emit(6, 'error', launchRes.stderr || 'Server launch failed');
+    throw new Error(launchRes.stderr || 'Server launch failed');
+  }
+  const liveUrl = extractLiveUrl(launchRes.stdout);
+  if (!liveUrl) {
+    emit(6, 'error', 'Tunnel URL not returned');
+    throw new Error(`Tunnel URL missing from launch output: ${launchRes.stdout.slice(0, 240)}`);
+  }
   emit(6, 'done', 'Live!');
   return liveUrl;
 }
