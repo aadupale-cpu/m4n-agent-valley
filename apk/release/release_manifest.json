@@ -22,12 +22,12 @@
       "sizeBytes": 187178
     },
     "valley_v16.html": {
-      "sha256": "edb8de68fda71f2e56ae5df3418009946ec363ba7f1e2105b0dd50b4137a1902",
-      "sizeBytes": 1916914
+      "sha256": "b7474cc7c8cffb6c006440b238778f0b29288d121369208c66a3d75b66a8ac5f",
+      "sizeBytes": 1926965
     },
     "agent-valley-public-release.apk": {
-      "sha256": "dc4d4bc03305d04cb28d20f947934ad35a502055d9eb4b7195bfa9e205a3a203",
-      "sizeBytes": 5351591
+      "sha256": "e64f332ab16c25453eebef888775bc23354aa8551c63ef413fe678daf6a86122",
+      "sizeBytes": 5354115
     }
   }
 }

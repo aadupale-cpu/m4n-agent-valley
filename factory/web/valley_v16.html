@@ -6963,7 +6963,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
     '</div>' +
     '<div style="font-size:10.5px;opacity:0.8;margin-bottom:8px;">Sends formatted emails (no raw Markdown) for HITL Ready, Merged Changelog, and Shiranui Council (5m).</div>' +
     '<label style="display:flex;align-items:center;gap:6px;margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="v17GmailEnabled" checked/> Enable Gmail Alerts</label>' +
-    '<div style="margin-bottom:6px;"><div style="font-size:10px;opacity:0.75;margin-bottom:2px;">Send To (Gmail)</div><input type="email" id="v17GmailTo" class="form-control font-mono" style="font-size:13px;" placeholder=""/></div>' +
+    '<div style="margin-bottom:6px;"><div style="font-size:10px;opacity:0.75;margin-bottom:2px;">Send To (Gmail)</div><input type="email" id="v17GmailTo" class="form-control font-mono" style="font-size:13px;" placeholder="operator@example.com"/></div>' +
     '<div style="margin-bottom:6px;"><div style="font-size:10px;opacity:0.75;margin-bottom:2px;">Apps Script Webhook URL (HTTPS — recommended for Colab)</div><input type="url" id="v17GmailWebhook" class="form-control font-mono" style="font-size:12px;" placeholder="https://script.google.com/macros/s/.../exec"/></div>' +
     '<div style="margin-bottom:6px;"><div style="font-size:10px;opacity:0.75;margin-bottom:2px;">Or Google App Password (SMTP 465/587, 16 chars)</div><input type="password" id="v17GmailPw" class="form-control font-mono" style="font-size:13px;" placeholder="Leave blank to keep saved"/></div>' +
     '<div style="display:flex;gap:6px;margin-top:8px;">' +
@@ -9544,7 +9544,316 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
 
 <!-- =====================================================================
   m4n Agent Valley — PURE UI/UX DROP-IN PATCH (v16.14 ULTRA FROSTED GLASS)
-  Inject this block right before </body> in:
+  Inject this block right before 
+<style id="v185-session-css">
+.v184-ctrl-btn.exit {
+  background: rgba(212, 168, 75, 0.18);
+  border-color: rgba(212, 168, 75, 0.55);
+  color: #f6d98c;
+}
+.v184-ctrl-btn.exit:hover {
+  background: rgba(212, 168, 75, 0.32);
+}
+#v185-resume-pill {
+  position: fixed;
+  bottom: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 960;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 560px);
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(18, 17, 15, 0.94);
+  border: 1px solid rgba(212, 168, 75, 0.55);
+  color: #f3ede2;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  font-size: 12px;
+  line-height: 1.35;
+}
+#v185-resume-pill.show { display: flex; flex-wrap: wrap; }
+#v185-resume-pill .v185-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(212, 168, 75, 0.22);
+  color: #f6d98c;
+}
+#v185-resume-pill .v185-badge.crash {
+  background: rgba(232, 93, 74, 0.24);
+  color: #ff9c8f;
+}
+#v185-resume-pill .v185-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+#v185-resume-pill button {
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3ede2;
+}
+#v185-resume-pill button.primary {
+  background: #d4a84b;
+  color: #14120f;
+  border-color: #d4a84b;
+}
+#v185-toast {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 970;
+  display: none;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(18, 17, 15, 0.94);
+  border: 1px solid rgba(212, 168, 75, 0.55);
+  color: #f6d98c;
+  font-size: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+#v185-toast.show { display: block; }
+body.v185-intro-nameplates .av-nameplate {
+  opacity: 0.94 !important;
+  transform: translateX(-50%) translateY(0px) scale(1) !important;
+}
+</style>
+<script id="v185-session-js">
+(function () {
+  "use strict";
+  if (typeof window === "undefined") return;
+  var IS_OFFLINE = location.protocol === "file:";
+  var LAST_REPO_KEY = "valley_last_repo";
+
+  function escHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function showToast(msg, ms) {
+    var el = document.getElementById("v185-toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "v185-toast";
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.remove("show"); }, ms || 4200);
+  }
+
+  function getActiveRepo() {
+    var sel = document.getElementById("repoSelect");
+    if (sel && sel.value) return sel.value.trim();
+    try { return localStorage.getItem(LAST_REPO_KEY) || ""; } catch (_) { return ""; }
+  }
+
+  function rememberRepo(repo) {
+    if (!repo) return;
+    try { localStorage.setItem(LAST_REPO_KEY, repo); } catch (_) {}
+  }
+
+  function ensureResumePill() {
+    var pill = document.getElementById("v185-resume-pill");
+    if (!pill) {
+      pill = document.createElement("div");
+      pill.id = "v185-resume-pill";
+      document.body.appendChild(pill);
+    }
+    return pill;
+  }
+
+  async function checkSessionStatus(repoOverride) {
+    if (IS_OFFLINE) return;
+    var repo = repoOverride || getActiveRepo();
+    var q = repo ? ("?repo=" + encodeURIComponent(repo)) : "";
+    try {
+      var r = await fetch("/api/session/status" + q);
+      if (!r.ok) return;
+      var d = await r.json();
+      if (d.last_active_repo && !repo) { rememberRepo(d.last_active_repo); tryRestoreSavedRepo(d.last_active_repo); }
+      var pill = ensureResumePill();
+      if (!d.ok || !d.resumable || !d.checkpoint) {
+        pill.classList.remove("show");
+        return;
+      }
+      var cp = d.checkpoint;
+      var isCrash = d.reason === "crash_detected";
+      var badgeCls = isCrash ? "v185-badge crash" : "v185-badge";
+      var badgeTxt = isCrash ? "Crash Recovery" : (d.reason === "saved_exit" ? "Saved Session" : "Interrupted");
+      var wipCount = (cp.wip && cp.wip.count) ? cp.wip.count : 0;
+      pill.innerHTML =
+        '<span class="' + badgeCls + '">' + escHtml(badgeTxt) + '</span>' +
+        '<span><strong>' + escHtml(d.repo) + '</strong> · ' + escHtml(cp.task_id || "session") +
+        ' stopped at <strong>' + escHtml(cp.stage || "CODING") + '</strong>' +
+        (wipCount ? (' (' + wipCount + ' WIP files)') : '') + '</span>' +
+        '<span class="v185-actions">' +
+          '<button type="button" class="primary" id="v185-resume-go">Resume</button>' +
+          '<button type="button" id="v185-resume-dismiss">Dismiss</button>' +
+        '</span>';
+      pill.classList.add("show");
+      var goBtn = document.getElementById("v185-resume-go");
+      var disBtn = document.getElementById("v185-resume-dismiss");
+      if (goBtn) {
+        goBtn.addEventListener("click", async function () {
+          goBtn.disabled = true;
+          goBtn.textContent = "Resuming...";
+          try {
+            var rr = await fetch("/api/session/resume", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ repo: d.repo })
+            });
+            var rd = await rr.json();
+            if (rd.ok) {
+              pill.classList.remove("show");
+              showToast("Resumed " + rd.repo + " (" + rd.task_id + ") at " + rd.stage_resumed + " — planning skipped!", 5000);
+            } else {
+              showToast("Resume failed: " + (rd.error || "unknown error"), 4500);
+              goBtn.disabled = false;
+              goBtn.textContent = "Resume";
+            }
+          } catch (_) {
+            showToast("Could not reach runtime to resume.", 4000);
+            goBtn.disabled = false;
+            goBtn.textContent = "Resume";
+          }
+        });
+      }
+      if (disBtn) {
+        disBtn.addEventListener("click", function () { pill.classList.remove("show"); });
+      }
+    } catch (_) {}
+  }
+
+  function wireSaveExitButton() {
+    var cluster = document.getElementById("v184-ctrl-cluster");
+    var existing = document.getElementById("v185-exit-btn");
+    if (existing) {
+      if (cluster && existing.parentElement !== cluster) cluster.appendChild(existing);
+      return;
+    }
+    if (!cluster) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "v185-exit-btn";
+    btn.className = "v184-ctrl-btn exit";
+    btn.title = "Save Hot SSD WIP + queue to Cold Drive and safely stop agents";
+    btn.textContent = "Save & Exit";
+    btn.addEventListener("click", async function () {
+      if (IS_OFFLINE) { showToast("Offline APK preview — connect to Colab to Save & Exit.", 3500); return; }
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+      var repo = getActiveRepo();
+      try {
+        var r = await fetch("/api/session/exit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ repo: repo })
+        });
+        var d = await r.json();
+        if (d.ok) {
+          showToast("Saved " + (d.repo || "session") + " (" + (d.wip_count || 0) + " WIP files) to Cold Drive — safe to close Colab!", 6500);
+          btn.textContent = "Saved";
+          setTimeout(function () { btn.disabled = false; btn.textContent = "Save & Exit"; }, 3500);
+        } else {
+          showToast("Save & Exit error: " + (d.error || "failed"), 4500);
+          btn.disabled = false;
+          btn.textContent = "Save & Exit";
+        }
+      } catch (_) {
+        showToast("Could not reach Colab runtime.", 4000);
+        btn.disabled = false;
+        btn.textContent = "Save & Exit";
+      }
+    });
+    cluster.appendChild(btn);
+  }
+
+  var _repoRestored = false;
+  function tryRestoreSavedRepo(fallbackRepo) {
+    if (_repoRestored) return true;
+    var sel = document.getElementById("repoSelect");
+    if (!sel || !sel.options || sel.options.length === 0) return false;
+    var saved = "";
+    try { saved = localStorage.getItem(LAST_REPO_KEY) || ""; } catch (_) {}
+    if (!saved && fallbackRepo) saved = fallbackRepo;
+    if (!saved) { _repoRestored = true; return true; }
+    if (Array.from(sel.options).some(function (o) { return o.value === saved; })) {
+      _repoRestored = true;
+      if (sel.value !== saved) {
+        sel.value = saved;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      } else {
+        checkSessionStatus(saved);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function wireRepoPersistence() {
+    var sel = document.getElementById("repoSelect");
+    if (!sel) return;
+    if (!tryRestoreSavedRepo() && typeof MutationObserver !== "undefined") {
+      var obs = new MutationObserver(function () {
+        if (tryRestoreSavedRepo()) obs.disconnect();
+      });
+      obs.observe(sel, { childList: true });
+      setTimeout(function () { obs.disconnect(); }, 15000);
+    }
+    sel.addEventListener("change", function () {
+      rememberRepo(sel.value);
+      checkSessionStatus(sel.value);
+    });
+  }
+
+  function flashIntroNameplates() {
+    if (!document.body) return;
+    document.body.classList.add("v185-intro-nameplates");
+    setTimeout(function () {
+      document.body.classList.remove("v185-intro-nameplates");
+    }, 5000);
+  }
+
+  function bootV185() {
+    flashIntroNameplates();
+    wireSaveExitButton();
+    wireRepoPersistence();
+    setTimeout(function () {
+      wireSaveExitButton();
+      tryRestoreSavedRepo();
+      checkSessionStatus();
+    }, 1000);
+    setTimeout(function () {
+      wireSaveExitButton();
+      tryRestoreSavedRepo();
+    }, 2600);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootV185);
+  else bootV185();
+})();
+</script>
+
+</body> in:
     - factory/web/valley_v16.html  (Personal live Colab build)
     - apk/www/valley_v16.html      (APK offline/public copy — swap NOTEBOOK_DEFAULT_URL if public)
   ZERO backend, OAuth, Capacitor, or wiring changes.
@@ -10052,7 +10361,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
     ".v184-roster-card strong{display:block;font-size:12px;margin-bottom:2px;}",
     ".v184-roster-meta{opacity:.82;font-size:10px;line-height:1.35;}",
     ".v184-np-sub{display:block;font-size:9px;opacity:.88;color:#fde68a;font-weight:600;white-space:nowrap;}",
-    "@media(max-width:899px){.av-nameplate{opacity:.92 !important;display:flex !important;flex-direction:column !important;align-items:center !important;gap:1px !important;pointer-events:none;}}",
+    "@media(max-width:899px){.av-nameplate{display:flex;flex-direction:column;align-items:center;gap:1px;pointer-events:none;}.av-roam-anchor.is-label-revealed .av-nameplate{opacity:.94;}}",
     "@media(min-width:900px){.v184-np-sub{display:none;}}",
     ".v184-md-bar{display:inline-flex;gap:4px;align-items:center;margin-left:6px;flex-wrap:wrap;}",
     ".v184-md-sel{height:24px;border-radius:8px;font-size:10.5px;padding:0 4px;background:rgba(15,23,42,.72);color:#f8fafc;border:1px solid rgba(200,162,74,.4);}",
