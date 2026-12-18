@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "v16.0.0",
-  "releaseBaseUrl": "https://github.com/aadupale-cpu/m4n-agent-valley/releases/download/v16.0.0",
+  "version": "v18.6.1-ota",
+  "releaseBaseUrl": "https://github.com/aadupale-cpu/m4n-agent-valley/releases/download/v18.6.1-ota",
   "personalCoupling": "none",
   "storageDefault": "appDataFolder",
   "assets": {
@@ -17,17 +17,21 @@
       "sha256": "633ba4c75626f7c710fa5acac2ee9527a785bbcd2ab2c074e04b8b4ea407b714",
       "sizeBytes": 8380
     },
+    "app_v16_routes.py": {
+      "sha256": "465dc4b5754776526c4ed62218a605f4ea0b72749e37351cd9795cab17aff29f",
+      "sizeBytes": 18614
+    },
     "app_v16.py": {
-      "sha256": "ed1a2092c6d9ac96f7e783c83f44c5acf080dfb64cbe2826a2bdc588bff10463",
-      "sizeBytes": 187178
+      "sha256": "426137d699a278e465431722b50d6e27cc001af3eff1faeb93cdda211262dac3",
+      "sizeBytes": 202573
     },
     "valley_v16.html": {
-      "sha256": "b7474cc7c8cffb6c006440b238778f0b29288d121369208c66a3d75b66a8ac5f",
-      "sizeBytes": 1926965
+      "sha256": "6fbfd3dd56f8f08edbdc03e0da8c423f025e389341118116241d35de12ecb122",
+      "sizeBytes": 1942572
     },
     "agent-valley-public-release.apk": {
-      "sha256": "e64f332ab16c25453eebef888775bc23354aa8551c63ef413fe678daf6a86122",
-      "sizeBytes": 5354115
+      "sha256": "09859e4ccc818421396c021e5350698daab65df82af061f8306e5a8477da6176",
+      "sizeBytes": 5371844
     }
   }
 }

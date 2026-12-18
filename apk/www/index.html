@@ -1,34 +1,64 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>m4n Agent Valley — Native Launcher</title>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/>
+<title>m4n Agent Valley — Self-Updating OTA Shell v18.6.0</title>
 <style>
   :root {
     --ink: #171512;
     --washi: #F5F1E8;
     --gold: #C4912F;
     --jade: #2E7D5B;
-    --glass: rgba(24, 21, 18, 0.62);
+    --glass: rgba(24, 21, 18, 0.72);
     --rim: rgba(245, 241, 232, 0.16);
   }
   * { box-sizing: border-box; }
   html, body {
-    margin: 0;
-    min-height: 100%;
-    background: radial-gradient(circle at 25% 15%, #2b241d 0%, #11100e 65%);
+    margin: 0; padding: 0; width: 100%; min-height: 100dvh;
+    background: radial-gradient(circle at 25% 15%, #2b241d 0%, #0a0a0c 68%);
     color: var(--washi);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
+  .view-splash {
+    width: 100%; min-height: 100dvh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px;
+  }
+  .view-splash.hidden { display: none; }
+  .ota-splash {
+    text-align: center; width: 100%; max-width: 320px; padding: 24px;
+    border-radius: 18px; background: rgba(20, 19, 17, 0.92);
+    border: 1px solid rgba(212, 168, 75, 0.35);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  }
+  .ota-crest { font-size: 32px; color: #e8c266; margin-bottom: 6px; }
+  .ota-title { font-size: 15px; font-weight: 700; letter-spacing: 0.03em; }
+  .ota-sub { font-size: 12px; opacity: 0.78; margin-top: 6px; line-height: 1.4; }
+  .ota-bar {
+    margin-top: 14px; height: 4px; border-radius: 99px;
+    background: rgba(255, 255, 255, 0.1); overflow: hidden;
+  }
+  .ota-bar > i {
+    display: block; height: 100%; width: 45%;
+    background: linear-gradient(90deg, #d4a84b, #f6d98c);
+    animation: otaSlide 1.1s infinite ease-in-out;
+  }
+  @keyframes otaSlide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(260%); }
+  }
+
+  /* In-App Launch / Restart Valley Card */
   .shell {
-    min-height: 100vh;
-    display: flex;
+    display: none;
+    min-height: 100dvh;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 18px;
+    padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom)) 18px;
   }
+  .shell.open { display: flex; }
   .card {
     width: 100%;
     max-width: 410px;
@@ -54,22 +84,17 @@
     color: #f3d28c;
     margin-bottom: 12px;
   }
-  .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--gold);
-  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
   .dot.ok { background: #3dd68c; }
   .dot.err { background: #ff8a75; }
-  h1 { margin: 0 0 6px 0; font-size: 23px; font-weight: 800; }
-  p { margin: 0 0 14px 0; font-size: 13px; line-height: 1.48; color: #cfc7ba; }
+  h1 { margin: 0 0 6px 0; font-size: 22px; font-weight: 800; }
+  p { margin: 0 0 14px 0; font-size: 12.5px; line-height: 1.48; color: #cfc7ba; }
   .btn {
     width: 100%;
     border: 0;
     border-radius: 14px;
     padding: 12px 14px;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 700;
     cursor: pointer;
     margin-bottom: 9px;
@@ -77,442 +102,1034 @@
   }
   .btn:active { transform: scale(0.98); }
   .btn:disabled { opacity: 0.58; cursor: wait; }
-  .btn-primary {
-    background: linear-gradient(135deg, #d7a645, #a97821);
-    color: #171512;
-  }
-  .btn-ghost {
-    background: rgba(245, 241, 232, 0.08);
-    color: var(--washi);
-    border: 1px solid var(--rim);
-  }
-  .btn-warn {
-    background: rgba(201, 64, 50, 0.22);
-    color: #ffb8ae;
-    border: 1px solid rgba(201, 64, 50, 0.55);
-  }
+  .btn-primary { background: linear-gradient(135deg, #d7a645, #a97821); color: #171512; }
+  .btn-ghost { background: rgba(245, 241, 232, 0.08); color: var(--washi); border: 1px solid var(--rim); }
+  .btn-warn { background: rgba(201, 64, 50, 0.22); color: #ffb8ae; border: 1px solid rgba(201, 64, 50, 0.55); }
   .section-label {
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #d6b672;
-    margin: 6px 0 6px 0;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: #d6b672; margin: 6px 0 6px 0;
   }
-  .rt-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
+  .rt-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
   .seg-group {
-    flex: 1;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-    padding: 3px;
-    border-radius: 12px;
-    background: rgba(245, 241, 232, 0.06);
-    border: 1px solid var(--rim);
+    flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    padding: 3px; border-radius: 12px; background: rgba(245, 241, 232, 0.06); border: 1px solid var(--rim);
   }
   .seg-pill {
-    border: 0;
-    border-radius: 9px;
-    padding: 8px 4px;
-    font-size: 12px;
-    font-weight: 700;
-    color: #cfc6b8;
-    background: transparent;
-    cursor: pointer;
-    transition: background 0.12s ease, color 0.12s ease;
+    border: 0; border-radius: 9px; padding: 8px 4px; font-size: 12px; font-weight: 700;
+    color: #cfc6b8; background: transparent; cursor: pointer;
   }
-  .seg-pill.active {
-    background: linear-gradient(135deg, #d7a645, #a97821);
-    color: #171512;
-  }
-  .btn-switch {
-    width: auto;
-    margin-bottom: 0;
-    padding: 9px 12px;
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  .maint-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin-bottom: 9px;
-  }
-  .maint-row .btn {
-    margin-bottom: 0;
-    padding: 10px 8px;
-    font-size: 12px;
-  }
+  .seg-pill.active { background: linear-gradient(135deg, #d7a645, #a97821); color: #171512; }
+  .btn-switch { width: auto; margin-bottom: 0; padding: 9px 12px; font-size: 12px; white-space: nowrap; }
+  .maint-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 9px; }
+  .maint-row .btn { margin-bottom: 0; padding: 10px 8px; font-size: 12px; }
   .backup-box {
-    display: none;
-    margin-bottom: 10px;
-    padding: 10px 12px;
-    border-radius: 14px;
-    background: rgba(245, 241, 232, 0.05);
-    border: 1px solid rgba(196, 145, 47, 0.35);
-    font-size: 12px;
+    display: none; margin-bottom: 10px; padding: 10px 12px; border-radius: 14px;
+    background: rgba(245, 241, 232, 0.05); border: 1px solid rgba(196, 145, 47, 0.35); font-size: 12px;
   }
   .backup-box.open { display: block; }
-  .backup-meta {
-    font-weight: 700;
-    color: #f3d28c;
-    margin-bottom: 6px;
-  }
-  .backup-list {
-    margin: 0 0 8px 0;
-    padding-left: 16px;
-    max-height: 112px;
-    overflow-y: auto;
-    color: #cfc7ba;
-    font-size: 11.5px;
-    line-height: 1.45;
-  }
-  .backup-actions {
-    display: flex;
-    gap: 8px;
-  }
-  .backup-actions .btn {
-    margin-bottom: 0;
-    padding: 9px 10px;
-    font-size: 12px;
-  }
+  .backup-meta { font-weight: 700; color: #f3d28c; margin-bottom: 6px; }
+  .backup-list { margin: 0 0 8px 0; padding-left: 16px; max-height: 112px; overflow-y: auto; color: #cfc7ba; font-size: 11.5px; line-height: 1.45; }
+  .backup-actions { display: flex; gap: 8px; }
+  .backup-actions .btn { margin-bottom: 0; padding: 9px 10px; font-size: 12px; }
   details.cfg {
-    margin-top: 4px;
-    margin-bottom: 8px;
-    border: 1px solid var(--rim);
-    border-radius: 14px;
-    padding: 10px 12px;
-    background: rgba(255, 255, 255, 0.03);
+    margin-top: 4px; margin-bottom: 8px; border: 1px solid var(--rim);
+    border-radius: 14px; padding: 10px 12px; background: rgba(255, 255, 255, 0.03);
   }
   details.cfg summary {
-    cursor: pointer;
-    font-size: 12px;
-    font-weight: 700;
-    color: #e6c47a;
-    letter-spacing: 0.04em;
-    list-style: none;
+    cursor: pointer; font-size: 12px; font-weight: 700; color: #e6c47a;
+    letter-spacing: 0.04em; list-style: none;
   }
   details.cfg summary::-webkit-details-marker { display: none; }
   .cfg-body { margin-top: 10px; }
+  .api-keys-wrap {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rim);
+    max-height: 250px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .api-keys-hdr {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase; color: #e6c47a; margin-bottom: 4px;
+  }
+  .api-keys-note {
+    font-size: 11px; color: #b7ae9f; margin: 0 0 8px 0; line-height: 1.35;
+  }
   label { display: block; font-size: 11.5px; color: #cfc6b8; margin-bottom: 4px; }
   input {
-    width: 100%;
-    padding: 9px 11px;
-    margin-bottom: 9px;
-    border-radius: 10px;
-    border: 1px solid var(--rim);
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--washi);
-    font-size: 12.5px;
-    outline: none;
+    width: 100%; padding: 9px 11px; margin-bottom: 9px; border-radius: 10px;
+    border: 1px solid var(--rim); background: rgba(255, 255, 255, 0.06);
+    color: var(--washi); font-size: 12.5px; outline: none;
   }
   input:focus { border-color: var(--gold); }
-  .status {
-    margin-top: 8px;
-    font-size: 12px;
-    line-height: 1.45;
-    color: #b7ae9f;
-    min-height: 18px;
-    word-break: break-word;
-  }
+  .status { margin-top: 8px; font-size: 12px; line-height: 1.45; color: #b7ae9f; min-height: 18px; word-break: break-word; }
   .status.ok { color: #7fe6b3; }
   .status.err { color: #ff9f8d; }
 </style>
 </head>
 <body>
-  <main class="shell">
-    <section class="card">
-      <div class="pill"><span id="wd-dot" class="dot"></span><span id="wd-label">Standby · Watchdog Idle</span></div>
-      <h1>m4n Agent Valley</h1>
-      <p>Launch your headless Colab runtime, monitor health every 45s, and jump straight into the floating glass island.</p>
+<div id="ota-splash-view" class="view-splash">
+  <div class="ota-splash">
+    <div class="ota-crest">谷</div>
+    <div class="ota-title">m4n Agent Valley</div>
+    <div class="ota-sub" id="ota-status">Checking live Valley server...</div>
+    <div class="ota-bar"><i></i></div>
+  </div>
+</div>
 
-      <div class="section-label">Colab Runtime</div>
-      <div class="rt-row">
-        <div class="seg-group" role="radiogroup" aria-label="Colab Runtime Variant">
-          <button type="button" class="seg-pill" data-variant="DEFAULT">CPU</button>
-          <button type="button" class="seg-pill active" data-variant="GPU">GPU</button>
-          <button type="button" class="seg-pill" data-variant="TPU">TPU</button>
-        </div>
-        <button id="switch-rt-btn" type="button" class="btn btn-ghost btn-switch">Switch Runtime</button>
+<main id="launcher-view" class="shell">
+  <section class="card">
+    <div class="pill"><span id="wd-dot" class="dot"></span><span id="wd-label">Standby · OTA Shell v18.6</span></div>
+    <h1>m4n Agent Valley</h1>
+    <p>Auto-launch your headless Colab runtime, verify OTA updates in-app, and jump straight into the floating glass island.</p>
+
+    <div class="section-label">Colab Runtime</div>
+    <div class="rt-row">
+      <div class="seg-group" role="radiogroup" aria-label="Colab Runtime Variant">
+        <button type="button" class="seg-pill" data-variant="DEFAULT">CPU</button>
+        <button type="button" class="seg-pill active" data-variant="GPU">GPU</button>
+        <button type="button" class="seg-pill" data-variant="TPU">TPU</button>
       </div>
+      <button id="switch-rt-btn" type="button" class="btn btn-ghost btn-switch">Switch Runtime</button>
+    </div>
 
-      <button id="launch-btn" class="btn btn-primary">Launch / Restart Valley</button>
-      <button id="preview-btn" class="btn btn-ghost">Open Bundled Valley Preview</button>
+    <button id="launch-btn" type="button" class="btn btn-primary">Launch / Restart Valley</button>
+    <button id="preview-btn" type="button" class="btn btn-ghost">Offline Preview (DRY-RUN)</button>
 
-      <div class="section-label">Quick Maintenance</div>
-      <div class="maint-row">
-        <button id="wake-btn" type="button" class="btn btn-ghost">Wake Local Majorana</button>
-        <button id="clean-backups-btn" type="button" class="btn btn-ghost">Clean Old Backups</button>
+    <div class="section-label">Quick Maintenance</div>
+    <div class="maint-row">
+      <button id="wake-btn" type="button" class="btn btn-ghost">Wake Local Majorana</button>
+      <button id="clean-backups-btn" type="button" class="btn btn-ghost">Clean Old Backups</button>
+    </div>
+
+    <div id="backup-box" class="backup-box">
+      <div id="backup-meta" class="backup-meta"></div>
+      <ul id="backup-list" class="backup-list"></ul>
+      <div class="backup-actions">
+        <button id="confirm-trash-btn" type="button" class="btn btn-warn" style="flex:1;">Move 0 backups to Drive Trash</button>
+        <button id="cancel-trash-btn" type="button" class="btn btn-ghost" style="width:auto;">Cancel</button>
       </div>
+    </div>
 
-      <div id="backup-box" class="backup-box">
-        <div id="backup-meta" class="backup-meta"></div>
-        <ul id="backup-list" class="backup-list"></ul>
-        <div class="backup-actions">
-          <button id="confirm-trash-btn" type="button" class="btn btn-warn" style="flex:1;">Move 0 backups to Drive Trash</button>
-          <button id="cancel-trash-btn" type="button" class="btn btn-ghost" style="width:auto;">Cancel</button>
+    <details id="cfg-panel" class="cfg">
+      <summary>Cloud &amp; OAuth Settings</summary>
+      <div class="cfg-body">
+        <label for="gcp-project-id">GCP Project ID (x-goog-user-project)</label>
+        <input id="gcp-project-id" type="text" placeholder="my-gcp-project-id" autocomplete="off" autocapitalize="none" spellcheck="false"/>
+        <label for="oauth-web-client-id">OAuth Web Client ID</label>
+        <input id="oauth-web-client-id" type="text" placeholder="123456789-xxx.apps.googleusercontent.com" autocomplete="off" autocapitalize="none" spellcheck="false"/>
+
+        <div class="api-keys-wrap">
+          <div class="api-keys-hdr">API Keys</div>
+          <p class="api-keys-note">Stored locally on device (masked, never logged) and merged into Colab <code>/content/cold/config/secrets.json</code> (chmod 600) + <code>os.environ</code> on launch.</p>
+          <label for="key-GEMINI_API_KEY">GEMINI_API_KEY</label>
+          <input id="key-GEMINI_API_KEY" data-apikey="GEMINI_API_KEY" type="password" placeholder="AIza..." autocomplete="off" autocapitalize="none" spellcheck="false"/>
+          <label for="key-NVIDIA_API_KEY">NVIDIA_API_KEY</label>
+          <input id="key-NVIDIA_API_KEY" data-apikey="NVIDIA_API_KEY" type="password" placeholder="nvapi-..." autocomplete="off" autocapitalize="none" spellcheck="false"/>
+          <label for="key-GROQ_API_KEY">GROQ_API_KEY</label>
+          <input id="key-GROQ_API_KEY" data-apikey="GROQ_API_KEY" type="password" placeholder="gsk_..." autocomplete="off" autocapitalize="none" spellcheck="false"/>
+          <label for="key-CEREBRAS_API_KEY">CEREBRAS_API_KEY</label>
+          <input id="key-CEREBRAS_API_KEY" data-apikey="CEREBRAS_API_KEY" type="password" placeholder="csk-..." autocomplete="off" autocapitalize="none" spellcheck="false"/>
+          <label for="key-MISTRAL_API_KEY">MISTRAL_API_KEY</label>
+          <input id="key-MISTRAL_API_KEY" data-apikey="MISTRAL_API_KEY" type="password" placeholder="Mistral API key" autocomplete="off" autocapitalize="none" spellcheck="false"/>
+          <label for="key-HF_TOKEN">HF_TOKEN</label>
+          <input id="key-HF_TOKEN" data-apikey="HF_TOKEN" type="password" placeholder="hf_..." autocomplete="off" autocapitalize="none" spellcheck="false"/>
+          <label for="key-CLOUDFLARE_API_TOKEN">CLOUDFLARE_API_TOKEN</label>
+          <input id="key-CLOUDFLARE_API_TOKEN" data-apikey="CLOUDFLARE_API_TOKEN" type="password" placeholder="Cloudflare API token" autocomplete="off" autocapitalize="none" spellcheck="false"/>
+          <label for="key-OPENROUTER_API_KEY">OPENROUTER_API_KEY</label>
+          <input id="key-OPENROUTER_API_KEY" data-apikey="OPENROUTER_API_KEY" type="password" placeholder="sk-or-..." autocomplete="off" autocapitalize="none" spellcheck="false"/>
+          <label for="key-OPENAI_API_KEY">OPENAI_API_KEY</label>
+          <input id="key-OPENAI_API_KEY" data-apikey="OPENAI_API_KEY" type="password" placeholder="sk-..." autocomplete="off" autocapitalize="none" spellcheck="false"/>
         </div>
+
+        <button id="save-cfg-btn" type="button" class="btn btn-ghost" style="margin-top:8px;margin-bottom:0;padding:9px 12px;font-size:12.5px;">Save Cloud &amp; API Settings</button>
       </div>
+    </details>
 
-      <details id="cfg-panel" class="cfg">
-        <summary>Cloud &amp; OAuth Settings</summary>
-        <div class="cfg-body">
-          <label for="gcp-project-id">GCP Project ID (x-goog-user-project)</label>
-          <input id="gcp-project-id" type="text" placeholder="my-gcp-project-id" autocomplete="off" autocapitalize="none" spellcheck="false">
-          <label for="oauth-web-client-id">OAuth Web Client ID</label>
-          <input id="oauth-web-client-id" type="text" placeholder="123456789-xxx.apps.googleusercontent.com" autocomplete="off" autocapitalize="none" spellcheck="false">
-          <button id="save-cfg-btn" class="btn btn-ghost" style="margin-bottom:0;padding:9px 12px;font-size:12.5px;">Save Cloud Settings</button>
-        </div>
-      </details>
+    <div id="status-line" class="status">Ready.</div>
+  </section>
+</main>
 
-      <div id="status-line" class="status">Ready.</div>
-    </section>
-  </main>
-  <script src="./valley-bridge.js"></script>
-  <script>
-    (function () {
-      const statusEl = document.getElementById('status-line');
-      const dotEl = document.getElementById('wd-dot');
-      const labelEl = document.getElementById('wd-label');
-      const launchBtn = document.getElementById('launch-btn');
-      const switchBtn = document.getElementById('switch-rt-btn');
-      const wakeBtn = document.getElementById('wake-btn');
-      const cleanBtn = document.getElementById('clean-backups-btn');
-      const backupBox = document.getElementById('backup-box');
-      const backupMeta = document.getElementById('backup-meta');
-      const backupList = document.getElementById('backup-list');
-      const confirmTrashBtn = document.getElementById('confirm-trash-btn');
-      const cancelTrashBtn = document.getElementById('cancel-trash-btn');
-      const cfgPanel = document.getElementById('cfg-panel');
-      const gcpInput = document.getElementById('gcp-project-id');
-      const webClientInput = document.getElementById('oauth-web-client-id');
-      const variantButtons = Array.from(document.querySelectorAll('.seg-pill'));
+<script src="./valley-bridge.js"></script>
+<script id="v186-ota-bootloader">
+(function () {
+  "use strict";
+  var DB_NAME = "m4n_valley_ota_db";
+  var STORE = "bundles";
+  var FALLBACK_URL = "./valley_fallback.html";
+  var FALLBACK_SHA = "6fbfd3dd56f8f08edbdc03e0da8c423f025e389341118116241d35de12ecb122";
+  var KEY_SERVER = "valley_server_url";
+  var KEY_TOKEN = "valley_server_token";
+  var KEY_MANIFEST = "valley_manifest_url";
+  var KEY_BOOT_PENDING = "valley_ota_boot_pending";
+  var KEY_SHOW_LAUNCHER = "valley_show_launcher";
 
-      let selectedVariant = 'GPU';
-      let pendingBackupIds = [];
+  var splashView = document.getElementById("ota-splash-view");
+  var launcherView = document.getElementById("launcher-view");
+  var statusLineEl = document.getElementById("status-line");
 
-      function setStatus(msg, tone) {
-        statusEl.textContent = msg;
-        statusEl.classList.toggle('err', tone === 'err');
-        statusEl.classList.toggle('ok', tone === 'ok');
+  function setSplashStatus(msg) {
+    var el = document.getElementById("ota-status");
+    if (el) el.textContent = msg;
+  }
+
+  function showSplash(msg) {
+    if (launcherView) launcherView.classList.remove("open");
+    if (splashView) splashView.classList.remove("hidden");
+    if (msg) setSplashStatus(msg);
+  }
+
+  function setLauncherStatus(msg, tone) {
+    if (!statusLineEl) return;
+    statusLineEl.textContent = msg;
+    statusLineEl.classList.toggle("err", tone === "err");
+    statusLineEl.classList.toggle("ok", tone === "ok");
+  }
+
+  function showLauncher(msg, tone) {
+    if (splashView) splashView.classList.add("hidden");
+    if (launcherView) launcherView.classList.add("open");
+    if (msg) setLauncherStatus(msg, tone);
+  }
+
+  function getSavedServer() {
+    try { return (localStorage.getItem(KEY_SERVER) || "").trim().replace(/\/+$/, ""); } catch (_) { return ""; }
+  }
+
+  function getSavedToken() {
+    try { return (localStorage.getItem(KEY_TOKEN) || "").trim(); } catch (_) { return ""; }
+  }
+
+  function openDb() {
+    return new Promise(function (resolve, reject) {
+      if (typeof indexedDB === "undefined") return reject(new Error("no_idb"));
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error("idb_open_failed")); };
+    });
+  }
+
+  function idbGet(db, key) {
+    return new Promise(function (resolve) {
+      try {
+        var tx = db.transaction(STORE, "readonly");
+        var req = tx.objectStore(STORE).get(key);
+        req.onsuccess = function () { resolve(req.result || null); };
+        req.onerror = function () { resolve(null); };
+      } catch (_) { resolve(null); }
+    });
+  }
+
+  function idbPut(db, key, val) {
+    return new Promise(function (resolve) {
+      try {
+        var tx = db.transaction(STORE, "readwrite");
+        tx.objectStore(STORE).put(val, key);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { resolve(false); };
+      } catch (_) { resolve(false); }
+    });
+  }
+
+  function idbDel(db, key) {
+    return new Promise(function (resolve) {
+      try {
+        var tx = db.transaction(STORE, "readwrite");
+        tx.objectStore(STORE).delete(key);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { resolve(false); };
+      } catch (_) { resolve(false); }
+    });
+  }
+
+  function buildRuntimeShim(activeSha, activeVer, rolledBackMsg) {
+    var cfg = JSON.stringify({
+      activeSha: activeSha,
+      activeVer: activeVer,
+      rolledBackMsg: rolledBackMsg || "",
+      dbName: DB_NAME,
+      store: STORE,
+      keyServer: KEY_SERVER,
+      keyToken: KEY_TOKEN,
+      keyManifest: KEY_MANIFEST,
+      keyBootPending: KEY_BOOT_PENDING,
+      keyShowLauncher: KEY_SHOW_LAUNCHER
+    });
+    return [
+      "<script id=\"v186-ota-runtime-shim\">",
+      "(function(){",
+      "  'use strict';",
+      "  var CFG = " + cfg + ";",
+      "  var _CapHttp = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) || null;",
+      "  window.__VALLEY_CONFIG_DIAG = window.__VALLEY_CONFIG_DIAG || { url: '', status: 0, ok: false, via: '', error: 'not checked yet', at: '' };",
+      "  function getServer(){ try { return (localStorage.getItem(CFG.keyServer) || '').trim().replace(new RegExp('/+$'), ''); } catch(_){ return ''; } }",
+      "  function getToken(){ try { return (localStorage.getItem(CFG.keyToken) || '').trim(); } catch(_){ return ''; } }",
+      "  function getManifestUrl(){ try { return (localStorage.getItem(CFG.keyManifest) || '').trim(); } catch(_){ return ''; } }",
+      "  function recordConfigDiag(url, status, ok, via, errMsg){",
+      "    window.__VALLEY_CONFIG_DIAG = { url: url || '', status: status || 0, ok: !!ok, via: via || '', error: errMsg || '', at: new Date().toLocaleTimeString() };",
+      "  }",
+      "  function normalizeHeaders(hdrs){",
+      "    var out = {};",
+      "    if (!hdrs) return out;",
+      "    if (typeof Headers !== 'undefined' && hdrs instanceof Headers) {",
+      "      hdrs.forEach(function(v, k){ out[k] = v; });",
+      "      return out;",
+      "    }",
+      "    if (Array.isArray(hdrs)) {",
+      "      hdrs.forEach(function(p){ if (p && p.length >= 2) out[String(p[0])] = String(p[1]); });",
+      "      return out;",
+      "    }",
+      "    Object.keys(hdrs).forEach(function(k){ if (hdrs[k] !== undefined && hdrs[k] !== null) out[k] = String(hdrs[k]); });",
+      "    return out;",
+      "  }",
+      "  function prepareApiInit(init, tok){",
+      "    var next = init ? Object.assign({}, init) : {};",
+      "    var method = String(next.method || 'GET').toUpperCase();",
+      "    var h = normalizeHeaders(next.headers);",
+      "    // Strip redundant Content-Type on body-less GET/HEAD to avoid unnecessary CORS preflights",
+      "    if ((method === 'GET' || method === 'HEAD') && (next.body === undefined || next.body === null)) {",
+      "      Object.keys(h).forEach(function(k){ if (k.toLowerCase() === 'content-type') delete h[k]; });",
+      "    }",
+      "    if (tok) {",
+      "      var hasAuth = Object.keys(h).some(function(k){ return k.toLowerCase() === 'authorization'; });",
+      "      var hasProxy = Object.keys(h).some(function(k){ return k.toLowerCase() === 'x-colab-runtime-proxy-token'; });",
+      "      if (!hasAuth) h['Authorization'] = 'token ' + tok;",
+      "      if (!hasProxy) h['X-Colab-Runtime-Proxy-Token'] = tok;",
+      "    }",
+      "    next.headers = h;",
+      "    return next;",
+      "  }",
+      "  function b64ToBytes(b64){",
+      "    var bin = atob(b64);",
+      "    var arr = new Uint8Array(bin.length);",
+      "    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);",
+      "    return arr;",
+      "  }",
+      "  async function nativeFetchViaCapacitor(url, init, tok){",
+      "    if (!_CapHttp) throw new Error('CapacitorHttp unavailable');",
+      "    var prep = prepareApiInit(init, tok);",
+      "    var method = String(prep.method || 'GET').toUpperCase();",
+      "    var isBinary = url.indexOf('/api/tts') !== -1 || url.indexOf('/download') !== -1;",
+      "    var reqOpts = { url: url, method: method, headers: prep.headers, responseType: isBinary ? 'blob' : 'text' };",
+      "    if (prep.body !== undefined && prep.body !== null) {",
+      "      reqOpts.data = typeof prep.body === 'string' ? prep.body : String(prep.body);",
+      "    }",
+      "    var res = await _CapHttp.request(reqOpts);",
+      "    var respHeaders = new Headers();",
+      "    if (res && res.headers && typeof res.headers === 'object') {",
+      "      Object.keys(res.headers).forEach(function(k){ try { respHeaders.set(k, String(res.headers[k])); } catch(_){} });",
+      "    }",
+      "    var status = (res && typeof res.status === 'number') ? res.status : 500;",
+      "    var bodyPayload = '';",
+      "    if (isBinary && res && typeof res.data === 'string') {",
+      "      bodyPayload = b64ToBytes(res.data);",
+      "    } else if (res && typeof res.data === 'string') {",
+      "      bodyPayload = res.data;",
+      "    } else if (res && res.data !== undefined && res.data !== null) {",
+      "      bodyPayload = JSON.stringify(res.data);",
+      "      if (!respHeaders.has('content-type')) respHeaders.set('content-type', 'application/json');",
+      "    }",
+      "    return new Response(bodyPayload, { status: status, headers: respHeaders });",
+      "  }",
+      "  function appendTokenParam(url, tok){",
+      "    if (!tok || url.indexOf('token=') !== -1) return url;",
+      "    return url + (url.indexOf('?') === -1 ? '?' : '&') + 'token=' + encodeURIComponent(tok);",
+      "  }",
+      "  window.__valleyResolveUrl = function(u){",
+      "    if (typeof u !== 'string') return u;",
+      "    var s = u.trim();",
+      "    var srv = getServer();",
+      "    var tok = getToken();",
+      "    if (srv && (s.indexOf('/api/') === 0 || s.indexOf('/preview/') === 0)) {",
+      "      return appendTokenParam(srv + s, tok);",
+      "    }",
+      "    return u;",
+      "  };",
+      "  var _origOpen = window.open ? window.open.bind(window) : null;",
+      "  if (_origOpen) {",
+      "    window.open = function(url, target, features){",
+      "      if (typeof url === 'string' && (url.indexOf('/preview/') === 0 || url.indexOf('/api/files/download') === 0 || url.indexOf('/api/') === 0)) {",
+      "        url = window.__valleyResolveUrl(url);",
+      "      }",
+      "      return _origOpen(url, target, features);",
+      "    };",
+      "  }",
+      "  // 1. Rewrite relative /api/* fetch & EventSource to configured Colab Server URL (+ CapacitorHttp CORS fallback)",
+      "  var _origFetch = window.fetch ? window.fetch.bind(window) : null;",
+      "  if (_origFetch) {",
+      "    window.fetch = function(input, init) {",
+      "      var srv = getServer();",
+      "      var tok = getToken();",
+      "      var isApiTarget = false;",
+      "      var targetUrl = input;",
+      "      if (srv && typeof input === 'string' && input.charAt(0) === '/' && input.indexOf('/api/') === 0) {",
+      "        targetUrl = srv + input;",
+      "        isApiTarget = true;",
+      "      } else if (srv && typeof input === 'string' && input.indexOf(srv) === 0) {",
+      "        isApiTarget = true;",
+      "      }",
+      "      if (!isApiTarget) return _origFetch(input, init);",
+      "      var isConfigReq = targetUrl.indexOf('/api/config') !== -1;",
+      "      var prep = prepareApiInit(init, tok);",
+      "      return _origFetch(targetUrl, prep).then(function(res){",
+      "        if (isConfigReq) recordConfigDiag(targetUrl, res.status, res.ok, 'fetch', res.ok ? '' : ('HTTP ' + res.status));",
+      "        return res;",
+      "      }).catch(function(err){",
+      "        var msg = (err && err.message) ? err.message : String(err);",
+      "        if (_CapHttp) {",
+      "          return nativeFetchViaCapacitor(targetUrl, prep, tok).then(function(nres){",
+      "            if (isConfigReq) recordConfigDiag(targetUrl, nres.status, nres.ok, 'CapacitorHttp', nres.ok ? '' : ('HTTP ' + nres.status));",
+      "            return nres;",
+      "          }).catch(function(nerr){",
+      "            var nmsg = (nerr && nerr.message) ? nerr.message : String(nerr);",
+      "            if (isConfigReq) recordConfigDiag(targetUrl, 0, false, 'fetch+CapHttp', msg + ' | ' + nmsg);",
+      "            throw nerr;",
+      "          });",
+      "        }",
+      "        if (isConfigReq) recordConfigDiag(targetUrl, 0, false, 'fetch', msg);",
+      "        throw err;",
+      "      });",
+      "    };",
+      "  }",
+      "  var _OrigES = window.EventSource;",
+      "  if (_OrigES) {",
+      "    window.EventSource = function(url, conf) {",
+      "      var srv = getServer();",
+      "      var tok = getToken();",
+      "      if (srv && typeof url === 'string' && url.charAt(0) === '/' && url.indexOf('/api/') === 0) {",
+      "        url = appendTokenParam(srv + url, tok);",
+      "      } else if (srv && tok && typeof url === 'string' && url.indexOf(srv) === 0) {",
+      "        url = appendTokenParam(url, tok);",
+      "      }",
+      "      return new _OrigES(url, conf);",
+      "    };",
+      "    window.EventSource.prototype = _OrigES.prototype;",
+      "  }",
+      "  // 2. Boot-watchdog: mark this OTA bundle healthy after 1.8s of clean execution",
+      "  setTimeout(function(){",
+      "    window.__VALLEY_OTA_OK = true;",
+      "    try { localStorage.removeItem(CFG.keyBootPending); } catch(_){}",
+      "  }, 1800);",
+      "  // 3. IndexedDB + WebCrypto SHA-256 background updater",
+      "  function openDb(){",
+      "    return new Promise(function(res, rej){",
+      "      var r = indexedDB.open(CFG.dbName, 1);",
+      "      r.onupgradeneeded = function(){ if(!r.result.objectStoreNames.contains(CFG.store)) r.result.createObjectStore(CFG.store); };",
+      "      r.onsuccess = function(){ res(r.result); };",
+      "      r.onerror = function(){ rej(r.error); };",
+      "    });",
+      "  }",
+      "  async function sha256Hex(buf){",
+      "    var hash = await crypto.subtle.digest('SHA-256', buf);",
+      "    return Array.from(new Uint8Array(hash)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');",
+      "  }",
+      "  function showOtaPill(text, showReload){",
+      "    var el = document.getElementById('v186-ota-pill');",
+      "    if(!el){",
+      "      el = document.createElement('div');",
+      "      el.id = 'v186-ota-pill';",
+      "      el.style.cssText = 'position:fixed;top:46px;right:10px;z-index:9995;display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:12px;background:rgba(16,16,18,0.94);border:1px solid rgba(212,168,75,0.6);color:#f6d98c;font-size:11.5px;box-shadow:0 8px 24px rgba(0,0,0,0.55);max-width:calc(100vw - 20px);';",
+      "      document.body.appendChild(el);",
+      "    }",
+      "    el.textContent = '';",
+      "    var sp = document.createElement('span'); sp.textContent = text; el.appendChild(sp);",
+      "    if(showReload){",
+      "      var b = document.createElement('button');",
+      "      b.type = 'button'; b.textContent = 'Reload Now';",
+      "      b.style.cssText = 'background:#d4a84b;color:#14120f;border:0;border-radius:7px;padding:4px 9px;font-weight:700;font-size:11px;cursor:pointer;';",
+      "      b.onclick = function(){ location.reload(); };",
+      "      el.appendChild(b);",
+      "    }",
+      "    var x = document.createElement('button');",
+      "    x.type = 'button'; x.textContent = '×';",
+      "    x.style.cssText = 'background:transparent;color:#f3ede2;border:0;font-size:14px;cursor:pointer;padding:0 2px;';",
+      "    x.onclick = function(){ el.remove(); };",
+      "    el.appendChild(x);",
+      "  }",
+      "  async function checkForOtaUpdate(manual){",
+      "    var srv = getServer();",
+      "    var tok = getToken();",
+      "    var customMan = getManifestUrl();",
+      "    var manUrl = srv ? (srv + '/api/ui/manifest') : customMan;",
+      "    if(!manUrl){ if(manual) showOtaPill('Use Launcher or set your Colab Server URL first.', false); return; }",
+      "    try {",
+      "      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;",
+      "      var t = ctrl ? setTimeout(function(){ ctrl.abort(); }, 4500) : null;",
+      "      var reqInit = { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined };",
+      "      var r = await window.fetch(manUrl, reqInit);",
+      "      if(t) clearTimeout(t);",
+      "      if(!r.ok) throw new Error('HTTP ' + r.status);",
+      "      var man = await r.json();",
+      "      if(!man || !man.sha256) throw new Error('Invalid manifest');",
+      "      if(man.sha256 === CFG.activeSha){",
+      "        if(manual) showOtaPill('Already up to date (' + CFG.activeVer + ')', false);",
+      "        return;",
+      "      }",
+      "      var bUrl = man.bundle_url || '/api/ui/bundle';",
+      "      if(bUrl.charAt(0) === '/' && srv) bUrl = srv + bUrl;",
+      "      if(manual) showOtaPill('Downloading update ' + (man.version || man.sha256.slice(0,8)) + '...', false);",
+      "      var br = await window.fetch(bUrl, { cache: 'no-store' });",
+      "      if(!br.ok) throw new Error('Bundle HTTP ' + br.status);",
+      "      var buf = await br.arrayBuffer();",
+      "      if(window.crypto && crypto.subtle){",
+      "        var gotSha = await sha256Hex(buf);",
+      "        if(gotSha !== man.sha256) throw new Error('SHA-256 mismatch');",
+      "      }",
+      "      var htmlStr = new TextDecoder('utf-8').decode(buf);",
+      "      if(htmlStr.length < 50000 || htmlStr.indexOf('<html') === -1) throw new Error('Bundle sanity check failed');",
+      "      var db = await openDb();",
+      "      var cur = await new Promise(function(res){ var q = db.transaction(CFG.store,'readonly').objectStore(CFG.store).get('latest'); q.onsuccess=function(){res(q.result||null);}; q.onerror=function(){res(null);}; });",
+      "      await new Promise(function(res){",
+      "        var tx = db.transaction(CFG.store, 'readwrite');",
+      "        if(cur) tx.objectStore(CFG.store).put(cur, 'previous');",
+      "        tx.objectStore(CFG.store).put({ html: htmlStr, sha256: man.sha256, version: man.version || man.sha256.slice(0,8), saved_at: Date.now() }, 'latest');",
+      "        tx.oncomplete = function(){ res(true); };",
+      "      });",
+      "      showOtaPill('Update ' + (man.version || man.sha256.slice(0,8)) + ' verified!', true);",
+      "    } catch(e) {",
+      "      if(manual) showOtaPill('Update check failed: ' + (e.message || 'offline'), false);",
+      "    }",
+      "  }",
+      "  function openOtaModal(){",
+      "    var old = document.getElementById('v186-ota-modal'); if(old){ old.remove(); return; }",
+      "    var ov = document.createElement('div');",
+      "    ov.id = 'v186-ota-modal';",
+      "    ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;padding:14px;';",
+      "    var box = document.createElement('div');",
+      "    box.style.cssText = 'width:100%;max-width:400px;background:#141311;border:1px solid rgba(212,168,75,0.5);border-radius:16px;padding:16px;color:#f3ede2;font-size:12.5px;box-sizing:border-box;';",
+      "    var btEl = document.getElementById('backendText');",
+      "    var btVal = btEl ? btEl.textContent.trim() : 'unknown';",
+      "    var diag = window.__VALLEY_CONFIG_DIAG || {};",
+      "    var diagLine = (diag.url ? (diag.url + ' -> ') : '') + (diag.status ? ('HTTP ' + diag.status) : 'no HTTP') + (diag.via ? (' via ' + diag.via) : '') + (diag.error ? (' (' + diag.error + ')') : '');",
+      "    box.innerHTML = '<div style=\"font-weight:700;font-size:14px;color:#f6d98c;margin-bottom:8px;\">Self-Update &amp; Server Link</div>' +",
+      "      '<div style=\"opacity:.75;font-size:11px;margin-bottom:6px;\">Active UI: <strong>' + CFG.activeVer + '</strong> (' + CFG.activeSha.slice(0,10) + ')</div>' +",
+      "      '<div id=\"v186-diag-box\" style=\"font-size:10.5px;line-height:1.4;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);margin-bottom:10px;word-break:break-all;\"></div>' +",
+      "      '<label style=\"display:block;font-size:11px;margin-bottom:4px;\">Colab Tunnel URL (auto-set by Launcher)</label>' +",
+      "      '<input id=\"v186-srv-in\" type=\"url\" placeholder=\"https://xxxx.trycloudflare.com\" style=\"width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:#0c0c0e;color:#fff;font-size:12px;margin-bottom:10px;\"/>' +",
+      "      '<label style=\"display:block;font-size:11px;margin-bottom:4px;\">Optional GitHub Manifest URL (offline backup)</label>' +",
+      "      '<input id=\"v186-man-in\" type=\"url\" placeholder=\"https://.../manifest.json\" style=\"width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:#0c0c0e;color:#fff;font-size:12px;margin-bottom:12px;\"/>' +",
+      "      '<div style=\"display:flex;flex-wrap:wrap;gap:6px;\">' +",
+      "        '<button id=\"v186-save-srv\" type=\"button\" style=\"background:#d4a84b;color:#14120f;border:0;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;\">Save &amp; Check</button>' +",
+      "        '<button id=\"v186-clear-ota-btn\" type=\"button\" style=\"background:rgba(232,93,74,0.22);color:#ff9c8f;border:1px solid rgba(232,93,74,0.55);border-radius:8px;padding:7px 10px;font-weight:600;cursor:pointer;\">Clear OTA Cache &amp; Reload Base</button>' +",
+      "        '<button id=\"v186-close-ota\" type=\"button\" style=\"margin-left:auto;background:rgba(255,255,255,0.1);color:#f3ede2;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;\">Close</button>' +",
+      "      '</div>';",
+      "    ov.appendChild(box); document.body.appendChild(ov);",
+      "    var diagEl = document.getElementById('v186-diag-box');",
+      "    if (diagEl) diagEl.textContent = 'Backend: ' + btVal + ' | /api/config: ' + (diagLine || 'not checked yet') + (diag.at ? (' @ ' + diag.at) : '');",
+      "    document.getElementById('v186-srv-in').value = getServer();",
+      "    document.getElementById('v186-man-in').value = getManifestUrl();",
+      "    document.getElementById('v186-close-ota').onclick = function(){ ov.remove(); };",
+      "    document.getElementById('v186-save-srv').onclick = function(){",
+      "      try { localStorage.setItem(CFG.keyServer, document.getElementById('v186-srv-in').value.trim().replace(new RegExp('/+$'), '')); } catch(_){}",
+      "      try { localStorage.setItem(CFG.keyManifest, document.getElementById('v186-man-in').value.trim()); } catch(_){}",
+      "      ov.remove(); checkForOtaUpdate(true);",
+      "    };",
+      "    document.getElementById('v186-clear-ota-btn').onclick = async function(){",
+      "      try { localStorage.removeItem(CFG.keyBootPending); } catch(_){}",
+      "      try {",
+      "        var db = await openDb();",
+      "        var tx = db.transaction(CFG.store,'readwrite');",
+      "        tx.objectStore(CFG.store).delete('latest');",
+      "        tx.objectStore(CFG.store).delete('previous');",
+      "        tx.oncomplete = function(){ location.reload(); };",
+      "        tx.onerror = function(){ location.reload(); };",
+      "      } catch(_){ location.reload(); }",
+      "    };",
+      "  }",
+      "  function mountOtaControls(){",
+      "    var host = document.getElementById('v184-ctrl-cluster') || document.querySelector('.stage-hud-top .hud-cluster');",
+      "    if(!host) return;",
+      "    if(!document.getElementById('v186-ota-btn')){",
+      "      var btn = document.createElement('button');",
+      "      btn.type = 'button'; btn.id = 'v186-ota-btn';",
+      "      btn.className = 'v184-ctrl-btn';",
+      "      btn.title = 'Colab Server URL & Self-Update';",
+      "      btn.textContent = 'OTA';",
+      "      btn.onclick = openOtaModal;",
+      "      host.appendChild(btn);",
+      "    }",
+      "    if(!document.getElementById('v186-launcher-btn')){",
+      "      var lbtn = document.createElement('button');",
+      "      lbtn.type = 'button'; lbtn.id = 'v186-launcher-btn';",
+      "      lbtn.className = 'v184-ctrl-btn';",
+      "      lbtn.title = 'Open Launcher / Restart Colab Notebook';",
+      "      lbtn.textContent = 'Launcher';",
+      "      lbtn.onclick = function(){",
+      "        try { sessionStorage.setItem(CFG.keyShowLauncher, '1'); } catch(_){}",
+      "        location.reload();",
+      "      };",
+      "      host.appendChild(lbtn);",
+      "    }",
+      "  }",
+      "  async function retryLiveIfDryRun(){",
+      "    var srv = getServer();",
+      "    if (!srv) return;",
+      "    for (var attempt = 1; attempt <= 3; attempt++) {",
+      "      await new Promise(function(res){ setTimeout(res, 2000); });",
+      "      var bt = document.getElementById('backendText');",
+      "      if (!bt || bt.textContent.trim() !== 'DRY-RUN') return;",
+      "      try {",
+      "        var r = await window.fetch('/api/config', { cache: 'no-store' });",
+      "        if (r && r.status === 200) {",
+      "          var d = await r.json().catch(function(){ return null; });",
+      "          if (d && (d.repos || d.models)) {",
+      "            var doneFor = '';",
+      "            try { doneFor = sessionStorage.getItem('valley_live_retry_url') || ''; } catch(_){}",
+      "            if (doneFor !== srv) {",
+      "              try { sessionStorage.setItem('valley_live_retry_url', srv); } catch(_){}",
+      "              location.reload();",
+      "              return;",
+      "            }",
+      "          }",
+      "        }",
+      "      } catch(_) {}",
+      "    }",
+      "    var btFinal = document.getElementById('backendText');",
+      "    if (btFinal && btFinal.textContent.trim() === 'DRY-RUN') {",
+      "      var diag = window.__VALLEY_CONFIG_DIAG || {};",
+      "      showOtaPill('Backend DRY-RUN: ' + (diag.error || ('HTTP ' + (diag.status || 0))) + ' (tap OTA for details)', false);",
+      "    }",
+      "  }",
+      "  window.addEventListener('DOMContentLoaded', function(){",
+      "    setTimeout(mountOtaControls, 1100);",
+      "    setTimeout(mountOtaControls, 2700);",
+      "    if(CFG.rolledBackMsg) setTimeout(function(){ showOtaPill(CFG.rolledBackMsg, false); }, 1500);",
+      "    setTimeout(function(){ checkForOtaUpdate(false); }, 2500);",
+      "    retryLiveIfDryRun();",
+      "  });",
+      "})();",
+      "<\/script>"
+    ].join("\n");
+  }
+
+  function injectAndBoot(htmlStr, sha, ver, rolledBackMsg) {
+    var shim = buildRuntimeShim(sha, ver, rolledBackMsg);
+    var headIdx = htmlStr.indexOf("<head>");
+    var out = headIdx !== -1
+      ? (htmlStr.slice(0, headIdx + 6) + shim + htmlStr.slice(headIdx + 6))
+      : (shim + htmlStr);
+    document.open();
+    document.write(out);
+    document.close();
+  }
+
+  async function bootIntoValley() {
+    showSplash("Booting cached sanctuary...");
+    var rolledBackMsg = "";
+    var db = null;
+    try { db = await openDb(); } catch (_) { db = null; }
+
+    // Anti-brick boot watchdog
+    var pendingSha = "";
+    try { pendingSha = localStorage.getItem(KEY_BOOT_PENDING) || ""; } catch (_) {}
+    if (pendingSha && db) {
+      setSplashStatus("Previous update failed boot — rolling back...");
+      var prev = await idbGet(db, "previous");
+      await idbDel(db, "latest");
+      if (prev && prev.html) {
+        await idbPut(db, "latest", prev);
       }
+      try { localStorage.removeItem(KEY_BOOT_PENDING); } catch (_) {}
+      rolledBackMsg = "Auto-rolled back broken update to safe version.";
+    }
 
-      function setVariantUI(variant) {
-        selectedVariant = (variant === 'DEFAULT' || variant === 'TPU') ? variant : 'GPU';
-        variantButtons.forEach((btn) => {
-          btn.classList.toggle('active', btn.dataset.variant === selectedVariant);
-        });
+    // 1. Try cached OTA bundle in IndexedDB
+    if (db) {
+      var cached = await idbGet(db, "latest");
+      if (cached && cached.html && cached.sha256) {
+        setSplashStatus("Launching " + (cached.version || "latest") + "...");
+        try { localStorage.setItem(KEY_BOOT_PENDING, cached.sha256); } catch (_) {}
+        injectAndBoot(cached.html, cached.sha256, cached.version || cached.sha256.slice(0, 8), rolledBackMsg);
+        return;
       }
+    }
 
-      variantButtons.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          setVariantUI(btn.dataset.variant);
-          const label = selectedVariant === 'DEFAULT' ? 'CPU' : selectedVariant;
-          setStatus(`Selected ${label} runtime. Tap Launch or Switch Runtime.`);
-        });
+    // 2. Fallback to baked-in safe valley_fallback.html
+    setSplashStatus("Loading built-in safe sanctuary...");
+    try {
+      var r = await fetch(FALLBACK_URL, { cache: "no-store" });
+      if (!r.ok) throw new Error("Fallback HTTP " + r.status);
+      var fbHtml = await r.text();
+      injectAndBoot(fbHtml, FALLBACK_SHA, "18.6.1-base", rolledBackMsg);
+    } catch (err) {
+      showLauncher("Boot error: " + (err && err.message ? err.message : err), "err");
+    }
+  }
+
+  async function probeLiveServer(url, tok) {
+    if (!url) return { ok: false, detail: "no saved URL" };
+    var probeUrl = url + "/api/config";
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
+    var headers = {};
+    if (tok) {
+      headers["Authorization"] = "token " + tok;
+      headers["X-Colab-Runtime-Proxy-Token"] = tok;
+    }
+    try {
+      var res = await fetch(probeUrl, {
+        method: "GET",
+        cache: "no-store",
+        headers: headers,
+        signal: ctrl ? ctrl.signal : undefined
       });
-
-      function syncBridgeState() {
-        if (!window.ValleyNative) return;
-        const cfg = window.ValleyNative.getCloudConfig();
-        gcpInput.value = cfg.gcpProjectId || '';
-        webClientInput.value = cfg.webClientId || '';
-        if (!cfg.gcpProjectId || !cfg.webClientId) {
-          cfgPanel.open = true;
-        }
-        if (typeof window.ValleyNative.getRuntimeInfo === 'function') {
-          const info = window.ValleyNative.getRuntimeInfo();
-          if (info && info.variant) setVariantUI(info.variant);
-        }
-        dotEl.classList.add('ok');
-        labelEl.textContent = window.ValleyNative.isNative
-          ? 'Bridge Attached · Personal'
-          : 'Bridge Ready · Web Preview';
+      if (res.status === 200) {
+        var j = await res.json().catch(function () { return null; });
+        if (j && (j.repos || j.models)) return { ok: true, detail: "HTTP 200" };
+        return { ok: false, detail: "HTTP 200 invalid /api/config JSON" };
       }
+      return { ok: false, detail: "HTTP " + res.status };
+    } catch (err) {
+      var msg = err && err.message ? err.message : String(err);
+      var capHttp = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) || null;
+      if (capHttp) {
+        try {
+          var nat = await capHttp.request({ url: probeUrl, method: "GET", headers: headers });
+          if (nat && nat.status === 200) {
+            var parsed = typeof nat.data === "string" ? JSON.parse(nat.data) : nat.data;
+            if (parsed && (parsed.repos || parsed.models)) return { ok: true, detail: "HTTP 200 via CapacitorHttp" };
+          }
+          return { ok: false, detail: "fetch(" + msg + ") / CapHttp HTTP " + (nat ? nat.status : "err") };
+        } catch (nerr) {
+          return { ok: false, detail: msg };
+        }
+      }
+      return { ok: false, detail: msg };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
 
-      function saveCloudInputs() {
-        if (!window.ValleyNative) return;
+  // Handover hook called by ValleyLauncher (apk/src/main.ts) once Colab tunnel is live
+  window.__valleyOtaHandover = function (liveUrl, authToken) {
+    var clean = String(liveUrl || "").trim().replace(/\/+$/, "");
+    if (clean) {
+      try { localStorage.setItem(KEY_SERVER, clean); } catch (_) {}
+    }
+    try {
+      if (authToken) {
+        localStorage.setItem(KEY_TOKEN, String(authToken).trim());
+      } else {
+        localStorage.removeItem(KEY_TOKEN);
+      }
+    } catch (_) {}
+    bootIntoValley();
+  };
+
+  function wireLauncherUi() {
+    var dotEl = document.getElementById("wd-dot");
+    var labelEl = document.getElementById("wd-label");
+    var launchBtn = document.getElementById("launch-btn");
+    var switchBtn = document.getElementById("switch-rt-btn");
+    var previewBtn = document.getElementById("preview-btn");
+    var wakeBtn = document.getElementById("wake-btn");
+    var cleanBtn = document.getElementById("clean-backups-btn");
+    var backupBox = document.getElementById("backup-box");
+    var backupMeta = document.getElementById("backup-meta");
+    var backupList = document.getElementById("backup-list");
+    var confirmTrashBtn = document.getElementById("confirm-trash-btn");
+    var cancelTrashBtn = document.getElementById("cancel-trash-btn");
+    var cfgPanel = document.getElementById("cfg-panel");
+    var gcpInput = document.getElementById("gcp-project-id");
+    var webClientInput = document.getElementById("oauth-web-client-id");
+    var apiKeyInputs = Array.prototype.slice.call(document.querySelectorAll("input[data-apikey]"));
+    var variantButtons = Array.prototype.slice.call(document.querySelectorAll(".seg-pill"));
+
+    var selectedVariant = "GPU";
+    var pendingBackupIds = [];
+
+    function readLocalApiKeys() {
+      if (window.ValleyNative && typeof window.ValleyNative.getApiKeys === "function") {
+        return window.ValleyNative.getApiKeys() || {};
+      }
+      try {
+        var raw = localStorage.getItem("valley_api_keys_v1");
+        return raw ? (JSON.parse(raw) || {}) : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function collectApiKeyInputs() {
+      var out = {};
+      apiKeyInputs.forEach(function (inp) {
+        var name = inp.getAttribute("data-apikey");
+        var val = (inp.value || "").trim();
+        if (name && val) out[name] = val;
+      });
+      return out;
+    }
+
+    function populateApiKeyInputs() {
+      var saved = readLocalApiKeys();
+      apiKeyInputs.forEach(function (inp) {
+        var name = inp.getAttribute("data-apikey");
+        inp.value = (name && typeof saved[name] === "string") ? saved[name] : "";
+      });
+    }
+
+    function setVariantUI(variant) {
+      selectedVariant = (variant === "DEFAULT" || variant === "TPU") ? variant : "GPU";
+      variantButtons.forEach(function (btn) {
+        btn.classList.toggle("active", btn.dataset.variant === selectedVariant);
+      });
+    }
+
+    variantButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        setVariantUI(btn.dataset.variant);
+        var lbl = selectedVariant === "DEFAULT" ? "CPU" : selectedVariant;
+        setLauncherStatus("Selected " + lbl + " runtime. Tap Launch or Switch Runtime.");
+      });
+    });
+
+    function syncBridgeState() {
+      populateApiKeyInputs();
+      if (!window.ValleyNative) return;
+      var cfg = window.ValleyNative.getCloudConfig();
+      gcpInput.value = cfg.gcpProjectId || "";
+      webClientInput.value = cfg.webClientId || "";
+      if (!cfg.gcpProjectId || !cfg.webClientId) {
+        cfgPanel.open = true;
+      }
+      if (typeof window.ValleyNative.getRuntimeInfo === "function") {
+        var info = window.ValleyNative.getRuntimeInfo();
+        if (info && info.variant) setVariantUI(info.variant);
+      }
+      dotEl.classList.add("ok");
+      labelEl.textContent = window.ValleyNative.isNative
+        ? "Bridge Attached · OTA v18.6"
+        : "Bridge Ready · Web Preview";
+    }
+
+    function saveCloudInputs() {
+      var keys = collectApiKeyInputs();
+      if (window.ValleyNative) {
         window.ValleyNative.setCloudConfig({
           gcpProjectId: gcpInput.value.trim(),
-          webClientId: webClientInput.value.trim(),
+          webClientId: webClientInput.value.trim()
         });
+        if (typeof window.ValleyNative.setApiKeys === "function") {
+          window.ValleyNative.setApiKeys(keys);
+        }
+      } else {
+        try { localStorage.setItem("valley_api_keys_v1", JSON.stringify(keys)); } catch (_) {}
       }
+      return Object.keys(keys).length;
+    }
 
-      document.getElementById('save-cfg-btn').addEventListener('click', () => {
-        saveCloudInputs();
-        setStatus('Cloud & OAuth settings saved on device.', 'ok');
-      });
+    document.getElementById("save-cfg-btn").addEventListener("click", function () {
+      var keyCount = saveCloudInputs();
+      setLauncherStatus("Saved Cloud settings + " + keyCount + " masked API key(s) on device.", "ok");
+    });
 
-      window.addEventListener('valley-watchdog-status', (ev) => {
-        const s = ev.detail;
-        if (!s) return;
-        dotEl.classList.toggle('ok', !!s.healthy);
-        dotEl.classList.toggle('err', !s.healthy);
-        labelEl.textContent = s.healthy ? 'Live · Watchdog Active' : 'Watchdog Warning';
-        if (s.notice) setStatus(s.notice, s.healthy ? 'ok' : 'err');
-      });
+    window.addEventListener("valley-watchdog-status", function (ev) {
+      var s = ev.detail;
+      if (!s) return;
+      dotEl.classList.toggle("ok", !!s.healthy);
+      dotEl.classList.toggle("err", !s.healthy);
+      labelEl.textContent = s.healthy ? "Live · Watchdog Active" : "Watchdog Warning";
+      if (s.notice) setLauncherStatus(s.notice, s.healthy ? "ok" : "err");
+    });
 
-      launchBtn.addEventListener('click', async () => {
-        if (!window.ValleyNative) {
-          setStatus('Native bridge failed to load. Reinstall the latest APK build.', 'err');
+    launchBtn.addEventListener("click", async function () {
+      if (!window.ValleyNative) {
+        setLauncherStatus("Native bridge failed to load. Reinstall the latest APK build.", "err");
+        return;
+      }
+      saveCloudInputs();
+      launchBtn.disabled = true;
+      switchBtn.disabled = true;
+      var vLabel = selectedVariant === "DEFAULT" ? "CPU" : selectedVariant;
+      setLauncherStatus("Connecting to " + vLabel + " Colab runtime...");
+      try {
+        await window.ValleyNative.launchOrRestart(selectedVariant);
+        dotEl.classList.add("ok");
+        dotEl.classList.remove("err");
+        labelEl.textContent = "Live · " + vLabel + " Active";
+        setLauncherStatus("Runtime connected. Opening OTA Valley...", "ok");
+      } catch (err) {
+        dotEl.classList.remove("ok");
+        dotEl.classList.add("err");
+        var msg = err && err.message ? err.message : "Launch failed.";
+        if (/Missing (OAuth|GCP)/i.test(msg)) cfgPanel.open = true;
+        setLauncherStatus(msg, "err");
+      } finally {
+        launchBtn.disabled = false;
+        switchBtn.disabled = false;
+      }
+    });
+
+    switchBtn.addEventListener("click", async function () {
+      if (!window.ValleyNative || typeof window.ValleyNative.switchRuntime !== "function") {
+        setLauncherStatus("Switch Runtime unavailable in preview mode.", "err");
+        return;
+      }
+      saveCloudInputs();
+      launchBtn.disabled = true;
+      switchBtn.disabled = true;
+      var vLabel = selectedVariant === "DEFAULT" ? "CPU" : selectedVariant;
+      setLauncherStatus("Stopping previous runtime & provisioning fresh " + vLabel + "...");
+      try {
+        await window.ValleyNative.switchRuntime(selectedVariant);
+        dotEl.classList.add("ok");
+        dotEl.classList.remove("err");
+        labelEl.textContent = "Live · " + vLabel + " Active";
+        setLauncherStatus("Switched to " + vLabel + " runtime. Opening OTA Valley...", "ok");
+      } catch (err) {
+        dotEl.classList.remove("ok");
+        dotEl.classList.add("err");
+        var msg = err && err.message ? err.message : "Runtime switch failed.";
+        if (/Missing (OAuth|GCP)/i.test(msg)) cfgPanel.open = true;
+        setLauncherStatus(msg, "err");
+      } finally {
+        launchBtn.disabled = false;
+        switchBtn.disabled = false;
+      }
+    });
+
+    wakeBtn.addEventListener("click", async function () {
+      if (!window.ValleyNative || typeof window.ValleyNative.wakeMajorana !== "function") {
+        setLauncherStatus("Wake Local Majorana unavailable in preview mode.", "err");
+        return;
+      }
+      saveCloudInputs();
+      wakeBtn.disabled = true;
+      setLauncherStatus("Waking Local Majorana (Ollama/vLLM)...");
+      try {
+        var res = await window.ValleyNative.wakeMajorana();
+        var viaLabel = res.via === "api" ? "Awake via API" : "Woke via Colab";
+        if (res.ok) {
+          setLauncherStatus(viaLabel + ": " + res.detail, "ok");
+        } else {
+          setLauncherStatus("Majorana (" + res.via + "): " + res.detail, "err");
+        }
+      } catch (err) {
+        setLauncherStatus(err && err.message ? err.message : "Wake Local Majorana failed.", "err");
+      } finally {
+        wakeBtn.disabled = false;
+      }
+    });
+
+    cleanBtn.addEventListener("click", async function () {
+      if (!window.ValleyNative || typeof window.ValleyNative.listOldBackups !== "function") {
+        setLauncherStatus("Backup cleaner unavailable in preview mode.", "err");
+        return;
+      }
+      saveCloudInputs();
+      cleanBtn.disabled = true;
+      setLauncherStatus("Scanning Drive for deletemenow_* backups (dry run)...");
+      try {
+        var items = await window.ValleyNative.listOldBackups();
+        pendingBackupIds = items.map(function (f) { return f.id; });
+        if (items.length === 0) {
+          backupBox.classList.remove("open");
+          setLauncherStatus("No deletemenow_* backups found in Drive.", "ok");
           return;
         }
-        saveCloudInputs();
-        launchBtn.disabled = true;
-        switchBtn.disabled = true;
-        const vLabel = selectedVariant === 'DEFAULT' ? 'CPU' : selectedVariant;
-        setStatus(`Connecting to ${vLabel} Colab runtime...`);
-        try {
-          await window.ValleyNative.launchOrRestart(selectedVariant);
-          dotEl.classList.add('ok');
-          dotEl.classList.remove('err');
-          labelEl.textContent = `Live · ${vLabel} Active`;
-          setStatus('Runtime connected. Opening floating glass island...', 'ok');
-        } catch (err) {
-          dotEl.classList.remove('ok');
-          dotEl.classList.add('err');
-          const msg = err && err.message ? err.message : 'Launch failed.';
-          if (/Missing (OAuth|GCP)/i.test(msg)) cfgPanel.open = true;
-          setStatus(msg, 'err');
-        } finally {
-          launchBtn.disabled = false;
-          switchBtn.disabled = false;
+        var totalBytes = items.reduce(function (acc, f) { return acc + (parseInt(f.size || "0", 10) || 0); }, 0);
+        var totalMb = (totalBytes / (1024 * 1024)).toFixed(2);
+        backupMeta.textContent = "Found " + items.length + " backup(s) · " + totalMb + " MB (Trash-only, 30d recovery)";
+        backupList.innerHTML = "";
+        items.slice(0, 20).forEach(function (f) {
+          var li = document.createElement("li");
+          var mb = f.size ? (" (" + (parseInt(f.size, 10) / (1024 * 1024)).toFixed(2) + " MB)") : "";
+          li.textContent = f.name + mb;
+          backupList.appendChild(li);
+        });
+        if (items.length > 20) {
+          var more = document.createElement("li");
+          more.textContent = "...and " + (items.length - 20) + " more";
+          backupList.appendChild(more);
         }
-      });
+        confirmTrashBtn.textContent = "Move " + items.length + " backups to Drive Trash";
+        confirmTrashBtn.disabled = false;
+        backupBox.classList.add("open");
+        setLauncherStatus("Dry-run ready: " + items.length + " deletemenow_* file(s) queued for Trash confirmation.");
+      } catch (err) {
+        backupBox.classList.remove("open");
+        setLauncherStatus(err && err.message ? err.message : "Backup scan failed.", "err");
+      } finally {
+        cleanBtn.disabled = false;
+      }
+    });
 
-      switchBtn.addEventListener('click', async () => {
-        if (!window.ValleyNative || typeof window.ValleyNative.switchRuntime !== 'function') {
-          setStatus('Switch Runtime unavailable in preview mode.', 'err');
-          return;
-        }
-        saveCloudInputs();
-        launchBtn.disabled = true;
-        switchBtn.disabled = true;
-        const vLabel = selectedVariant === 'DEFAULT' ? 'CPU' : selectedVariant;
-        setStatus(`Stopping previous runtime & provisioning fresh ${vLabel}...`);
-        try {
-          await window.ValleyNative.switchRuntime(selectedVariant);
-          dotEl.classList.add('ok');
-          dotEl.classList.remove('err');
-          labelEl.textContent = `Live · ${vLabel} Active`;
-          setStatus(`Switched to ${vLabel} runtime. Opening Valley...`, 'ok');
-        } catch (err) {
-          dotEl.classList.remove('ok');
-          dotEl.classList.add('err');
-          const msg = err && err.message ? err.message : 'Runtime switch failed.';
-          if (/Missing (OAuth|GCP)/i.test(msg)) cfgPanel.open = true;
-          setStatus(msg, 'err');
-        } finally {
-          launchBtn.disabled = false;
-          switchBtn.disabled = false;
-        }
-      });
+    cancelTrashBtn.addEventListener("click", function () {
+      pendingBackupIds = [];
+      backupBox.classList.remove("open");
+      setLauncherStatus("Backup cleanup cancelled.");
+    });
 
-      wakeBtn.addEventListener('click', async () => {
-        if (!window.ValleyNative || typeof window.ValleyNative.wakeMajorana !== 'function') {
-          setStatus('Wake Local Majorana unavailable in preview mode.', 'err');
-          return;
-        }
-        saveCloudInputs();
-        wakeBtn.disabled = true;
-        setStatus('Waking Local Majorana (Ollama/vLLM)...');
-        try {
-          const res = await window.ValleyNative.wakeMajorana();
-          const viaLabel = res.via === 'api' ? 'Awake via API' : 'Woke via Colab';
-          if (res.ok) {
-            setStatus(`${viaLabel}: ${res.detail}`, 'ok');
-          } else {
-            setStatus(`Majorana (${res.via}): ${res.detail}`, 'err');
-          }
-        } catch (err) {
-          setStatus(err && err.message ? err.message : 'Wake Local Majorana failed.', 'err');
-        } finally {
-          wakeBtn.disabled = false;
-        }
-      });
-
-      cleanBtn.addEventListener('click', async () => {
-        if (!window.ValleyNative || typeof window.ValleyNative.listOldBackups !== 'function') {
-          setStatus('Backup cleaner unavailable in preview mode.', 'err');
-          return;
-        }
-        saveCloudInputs();
-        cleanBtn.disabled = true;
-        setStatus('Scanning Drive for deletemenow_* backups (dry run)...');
-        try {
-          const items = await window.ValleyNative.listOldBackups();
-          pendingBackupIds = items.map((f) => f.id);
-          if (items.length === 0) {
-            backupBox.classList.remove('open');
-            setStatus('No deletemenow_* backups found in Drive.', 'ok');
-            return;
-          }
-          const totalBytes = items.reduce((acc, f) => acc + (parseInt(f.size || '0', 10) || 0), 0);
-          const totalMb = (totalBytes / (1024 * 1024)).toFixed(2);
-          backupMeta.textContent = `Found ${items.length} backup(s) · ${totalMb} MB (Trash-only, 30d recovery)`;
-          backupList.innerHTML = '';
-          items.slice(0, 20).forEach((f) => {
-            const li = document.createElement('li');
-            const mb = f.size ? ` (${(parseInt(f.size, 10) / (1024 * 1024)).toFixed(2)} MB)` : '';
-            li.textContent = `${f.name}${mb}`;
-            backupList.appendChild(li);
-          });
-          if (items.length > 20) {
-            const more = document.createElement('li');
-            more.textContent = `…and ${items.length - 20} more`;
-            backupList.appendChild(more);
-          }
-          confirmTrashBtn.textContent = `Move ${items.length} backups to Drive Trash`;
-          confirmTrashBtn.disabled = false;
-          backupBox.classList.add('open');
-          setStatus(`Dry-run ready: ${items.length} deletemenow_* file(s) queued for Trash confirmation.`);
-        } catch (err) {
-          backupBox.classList.remove('open');
-          setStatus(err && err.message ? err.message : 'Backup scan failed.', 'err');
-        } finally {
-          cleanBtn.disabled = false;
-        }
-      });
-
-      cancelTrashBtn.addEventListener('click', () => {
+    confirmTrashBtn.addEventListener("click", async function () {
+      if (!window.ValleyNative || pendingBackupIds.length === 0) return;
+      confirmTrashBtn.disabled = true;
+      cancelTrashBtn.disabled = true;
+      setLauncherStatus("Moving " + pendingBackupIds.length + " backup(s) to Drive Trash...");
+      try {
+        var res = await window.ValleyNative.trashOldBackups(pendingBackupIds);
         pendingBackupIds = [];
-        backupBox.classList.remove('open');
-        setStatus('Backup cleanup cancelled.');
-      });
+        backupBox.classList.remove("open");
+        var failNote = res.failed.length > 0 ? (" (" + res.failed.length + " failed)") : "";
+        setLauncherStatus(
+          "Moved " + res.trashed.length + " backup(s) to Drive Trash" + failNote + ".",
+          res.failed.length === 0 ? "ok" : "err"
+        );
+      } catch (err) {
+        setLauncherStatus(err && err.message ? err.message : "Move to Trash failed.", "err");
+      } finally {
+        confirmTrashBtn.disabled = false;
+        cancelTrashBtn.disabled = false;
+      }
+    });
 
-      confirmTrashBtn.addEventListener('click', async () => {
-        if (!window.ValleyNative || pendingBackupIds.length === 0) return;
-        confirmTrashBtn.disabled = true;
-        cancelTrashBtn.disabled = true;
-        setStatus(`Moving ${pendingBackupIds.length} backup(s) to Drive Trash...`);
-        try {
-          const res = await window.ValleyNative.trashOldBackups(pendingBackupIds);
-          pendingBackupIds = [];
-          backupBox.classList.remove('open');
-          const failNote = res.failed.length > 0 ? ` (${res.failed.length} failed)` : '';
-          setStatus(
-            `Moved ${res.trashed.length} backup(s) to Drive Trash${failNote}.`,
-            res.failed.length === 0 ? 'ok' : 'err'
-          );
-        } catch (err) {
-          setStatus(err && err.message ? err.message : 'Move to Trash failed.', 'err');
-        } finally {
-          confirmTrashBtn.disabled = false;
-          cancelTrashBtn.disabled = false;
-        }
-      });
+    previewBtn.addEventListener("click", function () {
+      bootIntoValley();
+    });
 
-      document.getElementById('preview-btn').addEventListener('click', () => {
-        window.location.href = './valley_v16.html';
-      });
+    syncBridgeState();
+  }
 
-      syncBridgeState();
-    })();
-  </script>
+  async function init() {
+    wireLauncherUi();
+
+    // 1. Explicit launcher request from top-HUD "Launcher" button
+    var forceLauncher = false;
+    try {
+      if (sessionStorage.getItem(KEY_SHOW_LAUNCHER) === "1") {
+        sessionStorage.removeItem(KEY_SHOW_LAUNCHER);
+        forceLauncher = true;
+      }
+    } catch (_) {}
+    if (forceLauncher) {
+      showLauncher("Launcher ready. Tap Launch / Restart Valley or choose Offline Preview.");
+      return;
+    }
+
+    // 2. Fast 2.5s health check on saved valley_server_url
+    var savedUrl = getSavedServer();
+    var savedTok = getSavedToken();
+    if (savedUrl) {
+      showSplash("Checking live Valley server...");
+      var probe = await probeLiveServer(savedUrl, savedTok);
+      if (probe && probe.ok) {
+        await bootIntoValley();
+        return;
+      }
+      showLauncher("Saved server offline (" + (probe ? probe.detail : "unreachable") + "). Tap Launch / Restart Valley to reconnect.");
+      return;
+    }
+
+    // 3. First run / no saved URL
+    showLauncher("Ready. Tap Launch / Restart Valley to auto-connect.");
+  }
+
+  init();
+})();
+</script>
 </body>
 </html>

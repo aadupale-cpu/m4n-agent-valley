@@ -7,6 +7,7 @@ New Project Creator + GitHub auto-push, sandboxed File Explorer, and Live HTML P
 import base64
 import datetime
 import glob
+import hashlib
 import http.server
 import importlib.util
 import json
@@ -152,7 +153,143 @@ def _read_secrets_dict() -> dict:
 def _write_secrets_dict(d: dict):
     p = pathlib.Path(f"{COLD}/config/secrets.json")
     p.parent.mkdir(parents=True, exist_ok=True)
-    write_json(str(p), d)
+    tmp = p.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(d, indent=2), encoding="utf-8")
+    try:
+        os.chmod(tmp, 0o600)
+    except OSError:
+        pass
+    os.replace(tmp, p)
+    try:
+        os.chmod(p, 0o600)
+    except OSError:
+        pass
+
+
+_KNOWN_SECRET_KEYS = (
+    "GEMINI_API_KEY",
+    "NVIDIA_API_KEY",
+    "GROQ_API_KEY",
+    "CEREBRAS_API_KEY",
+    "MISTRAL_API_KEY",
+    "HF_TOKEN",
+    "CLOUDFLARE_API_TOKEN",
+    "OPENROUTER_API_KEY",
+    "OPENAI_API_KEY",
+)
+_GDRIVE_FOLDER_CACHE: dict[tuple[str, str], str] = {}
+PAUSED_EVENT = threading.Event()
+
+
+def _gdrive_token() -> str:
+    return (os.environ.get("GDRIVE_ACCESS_TOKEN") or "").strip()
+
+
+def _gdrive_is_mounted() -> bool:
+    return str(COLD).startswith("/content/drive")
+
+
+def _gdrive_api_json(method: str, url: str, body: bytes | None = None, content_type: str = "application/json") -> dict | None:
+    tok = _gdrive_token()
+    if not tok:
+        return None
+    headers = {"Authorization": f"Bearer {tok}"}
+    if body is not None:
+        headers["Content-Type"] = content_type
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return json.loads(raw) if raw.strip() else {}
+    except Exception as exc:
+        _VLOG.debug("gdrive api %s failed: %s", method, exc)
+        return None
+
+
+def _gdrive_find_or_create_folder(name: str, parent_id: str | None = None) -> str | None:
+    cache_key = (parent_id or "root", name)
+    if cache_key in _GDRIVE_FOLDER_CACHE:
+        return _GDRIVE_FOLDER_CACHE[cache_key]
+    escaped = name.replace("\\", "\\\\").replace("'", "\\'")
+    q_parts = ["trashed = false", "mimeType = 'application/vnd.google-apps.folder'", f"name = '{escaped}'"]
+    if parent_id:
+        q_parts.append(f"'{parent_id}' in parents")
+    qs = urllib.parse.urlencode({"spaces": "drive", "pageSize": "5", "q": " and ".join(q_parts), "fields": "files(id,name)"})
+    res = _gdrive_api_json("GET", f"https://www.googleapis.com/drive/v3/files?{qs}")
+    files = (res or {}).get("files") or []
+    if files:
+        fid = files[0].get("id")
+        if fid:
+            _GDRIVE_FOLDER_CACHE[cache_key] = fid
+            return fid
+    meta: dict = {"name": name, "mimeType": "application/vnd.google-apps.folder"}
+    if parent_id:
+        meta["parents"] = [parent_id]
+    created = _gdrive_api_json("POST", "https://www.googleapis.com/drive/v3/files?fields=id", json.dumps(meta).encode("utf-8"))
+    fid = (created or {}).get("id")
+    if fid:
+        _GDRIVE_FOLDER_CACHE[cache_key] = fid
+    return fid
+
+
+def _gdrive_upsert_bytes(rel_parts: list[str], data: bytes, mime_type: str = "application/octet-stream") -> bool:
+    if not _gdrive_token() or not rel_parts:
+        return False
+    parent_id = _gdrive_find_or_create_folder("colab_agent_workspace", None)
+    if not parent_id:
+        return False
+    for folder_name in rel_parts[:-1]:
+        parent_id = _gdrive_find_or_create_folder(folder_name, parent_id)
+        if not parent_id:
+            return False
+    fname = rel_parts[-1]
+    escaped = fname.replace("\\", "\\\\").replace("'", "\\'")
+    q = f"trashed = false and name = '{escaped}' and '{parent_id}' in parents and mimeType != 'application/vnd.google-apps.folder'"
+    qs = urllib.parse.urlencode({"spaces": "drive", "pageSize": "5", "q": q, "fields": "files(id,name)"})
+    found = _gdrive_api_json("GET", f"https://www.googleapis.com/drive/v3/files?{qs}")
+    existing_id = ((found or {}).get("files") or [{}])[0].get("id")
+    boundary = f"m4n_drive_{int(time.time() * 1000)}"
+    meta = {"name": fname} if existing_id else {"name": fname, "parents": [parent_id]}
+    body = (
+        f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
+        f"{json.dumps(meta)}\r\n"
+        f"--{boundary}\r\nContent-Type: {mime_type}\r\n\r\n"
+    ).encode("utf-8") + data + f"\r\n--{boundary}--".encode("utf-8")
+    url = (
+        f"https://www.googleapis.com/upload/drive/v3/files/{urllib.parse.quote(existing_id)}?uploadType=multipart&fields=id"
+        if existing_id
+        else "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id"
+    )
+    res = _gdrive_api_json("PATCH" if existing_id else "POST", url, body, f"multipart/related; boundary={boundary}")
+    return bool(res and res.get("id"))
+
+
+def _gdrive_sync_repo_to_drive(repo: str, rel_files: list[pathlib.Path]) -> dict:
+    if _gdrive_is_mounted() or not _gdrive_token():
+        return {"attempted": False, "uploaded": 0}
+    clean = safe_repo_name(repo)
+    cold_repo = pathlib.Path(COLD) / "repos" / clean
+    uploaded = 0
+    for rel in rel_files[:120]:
+        fp = cold_repo / rel
+        if not fp.exists() or not fp.is_file():
+            continue
+        try:
+            if fp.stat().st_size > 4_000_000:
+                continue
+            ctype, _ = mimetypes.guess_type(str(fp))
+            parts = ["repos", clean] + list(rel.parts)
+            if _gdrive_upsert_bytes(parts, fp.read_bytes(), ctype or "application/octet-stream"):
+                uploaded += 1
+        except Exception:
+            continue
+    repos_cfg = pathlib.Path(COLD) / "config" / "repos.json"
+    if repos_cfg.exists():
+        try:
+            _gdrive_upsert_bytes(["config", "repos.json"], repos_cfg.read_bytes(), "application/json")
+        except Exception:
+            pass
+    return {"attempted": True, "uploaded": uploaded}
 
 
 def get_gmail_config() -> dict:
@@ -1422,27 +1559,36 @@ def list_all_repos() -> list[str]:
     return sorted(names)
 
 
+def _cold_storage_label(subpath: str = "") -> str:
+    suffix = f"/{subpath}" if subpath else ""
+    if _gdrive_is_mounted():
+        return f"Drive: colab_agent_workspace{suffix}"
+    if _gdrive_token():
+        return f"Colab Local + Drive Sync (colab_agent_workspace{suffix})"
+    return f"Colab Ephemeral ({COLD}{suffix})"
+
+
 def resolve_explorer_root(root_kind: str, repo: str) -> tuple[pathlib.Path, str]:
     rk = (root_kind or "hot").strip().lower()
     safe_repo = (repo or "my-vite-app").strip().strip("/").replace("..", "") or "my-vite-app"
     if rk == "workspace":
         base = pathlib.Path(COLD)
         base.mkdir(parents=True, exist_ok=True)
-        return base.resolve(), "Drive: colab_agent_workspace"
+        return base.resolve(), _cold_storage_label()
     if rk == "cold":
         base = (pathlib.Path(COLD) / "repos" / safe_repo)
         base.mkdir(parents=True, exist_ok=True)
-        return base.resolve(), f"Drive: colab_agent_workspace/repos/{safe_repo}"
+        return base.resolve(), _cold_storage_label(f"repos/{safe_repo}")
     if rk == "runs":
         base = (pathlib.Path(COLD) / "runs")
         base.mkdir(parents=True, exist_ok=True)
-        return base.resolve(), "Drive: colab_agent_workspace/runs"
+        return base.resolve(), _cold_storage_label("runs")
     if rk == "all":
         cold_repos = pathlib.Path(COLD) / "repos"
         hot_repos = pathlib.Path(HOT) / "repos"
         base = cold_repos if cold_repos.exists() else hot_repos
         base.mkdir(parents=True, exist_ok=True)
-        return base.resolve(), "Drive: colab_agent_workspace/repos" if cold_repos.exists() else "Hot SSD: repos"
+        return base.resolve(), _cold_storage_label("repos") if cold_repos.exists() else "Hot SSD: repos"
     base = pathlib.Path(ensure_hot_repo(safe_repo)).resolve()
     return base, f"Hot SSD: {base}"
 
@@ -1578,9 +1724,12 @@ def push_repo_to_cold_drive(repo: str, quiet: bool = False) -> dict:
         rcfg[clean]["synced_to_drive_at"] = datetime.datetime.utcnow().isoformat()
     write_json(str(repos_cfg_path), rcfg)
 
+    drive_rest = _gdrive_sync_repo_to_drive(clean, sorted(src_rels))
+
     if not quiet:
-        set_op_progress("drive-push", f"Pushed {clean} to Cold Drive ({total} files)", 100, "done", str(cold_dir), active=False)
-        append_event("merged", "drive-push", f"Ink Mai synced {clean} to Cold Drive ({copied} updated, {total} total files)")
+        sync_note = f" + {drive_rest['uploaded']} uploaded via Drive API" if drive_rest.get("attempted") else ""
+        set_op_progress("drive-push", f"Pushed {clean} to Cold Drive ({total} files{sync_note})", 100, "done", str(cold_dir), active=False)
+        append_event("merged", "drive-push", f"Ink Mai synced {clean} to Cold Drive ({copied} updated, {total} total files{sync_note})")
         append_event("output_saved", "drive-push", f"Cold Drive mirror updated for {clean}", payload={
             "repo": clean,
             "hot_path": str(hot_dir),
@@ -1597,6 +1746,7 @@ def push_repo_to_cold_drive(repo: str, quiet: bool = False) -> dict:
         "pruned_files": pruned,
         "bytes_copied": bytes_copied,
         "bare_pushed": bare_pushed,
+        "drive_rest": drive_rest,
         "hot_path": str(hot_dir),
         "cold_path": str(cold_dir),
     }
@@ -1765,9 +1915,13 @@ def scaffold_new_repo(name: str, template: str = "html-vanilla", private: bool =
     }
     write_json(repos_cfg_path, repos_cfg)
 
-    # Mirror to Cold Drive if sync_repo.sh exists
+    # Mirror to Cold Drive (local + Drive REST API v3 when headless)
     if os.path.exists(SYNC_SCRIPT):
         subprocess.run(["bash", SYNC_SCRIPT, repo, "push"], env=_GIT_ENV, timeout=45, check=False)
+    try:
+        push_repo_to_cold_drive(repo, quiet=True)
+    except Exception as _v_exc:
+        _VLOG.debug("scaffold cold mirror skipped: %s", _v_exc)
 
     gh_res = None
     if push_github:
@@ -2134,16 +2288,17 @@ def list_proposals() -> list[dict]:
 
 import sys as _v16_sys
 from pathlib import Path as _V16Path
-_V16_FACTORY_DIR = str(_V16Path(__file__).resolve().parent.parent)
-if _V16_FACTORY_DIR not in _v16_sys.path:
-    _v16_sys.path.insert(0, _V16_FACTORY_DIR)
+for _v16_candidate in (str(_V16Path(__file__).resolve().parent), str(_V16Path(__file__).resolve().parent.parent)):
+    if _v16_candidate not in _v16_sys.path:
+        _v16_sys.path.insert(0, _v16_candidate)
 try:
     from app_v16_routes import V16Routes
     V16_ROUTES = V16Routes(
         cold_dir=os.environ.get("COLD", "/content/drive/MyDrive/colab_agent_workspace"),
         hot_dir=os.environ.get("HOT", "/content/hot"),
     )
-except ImportError:
+except Exception as _v16_imp_exc:
+    _VLOG.warning("app_v16_routes import fallback active: %s", _v16_imp_exc)
     class _NoopV16Routes:
         def handle_get(self, _handler):
             return False
@@ -2156,10 +2311,37 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def _send_cors_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-Colab-Runtime-Proxy-Token")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._send_cors_headers()
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _resolve_valley_html(self) -> pathlib.Path:
+        here = pathlib.Path(__file__).resolve().parent
+        valley = next(
+            (p for p in (here / "web" / "valley_v16.html", here / "valley_v16.html") if p.exists()),
+            here / "web" / "valley_v16.html",
+        )
+        if not valley.exists():
+            alt = pathlib.Path("/content/drive/MyDrive/majoranawp/valley.html")
+            if alt.exists():
+                valley.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(alt, valley)
+        return valley
+
     def _json(self, obj, code=200):
         raw = json.dumps(obj).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
+        self._send_cors_headers()
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
@@ -2172,26 +2354,42 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
 
         if path == "/api/health":
-            raw = json.dumps({"ok": True, "port": PORT, "version": "v16.0.0"}).encode("utf-8")
+            return self._json({"ok": True, "port": PORT, "version": "18.6.0-ota"})
+
+        if path == "/api/ui/manifest":
+            valley = self._resolve_valley_html()
+            if not valley.exists():
+                return self._json({"ok": False, "error": "valley_v16.html not found"}, 404)
+            body = valley.read_bytes()
+            sha = hashlib.sha256(body).hexdigest()
+            st = valley.stat()
+            return self._json({
+                "ok": True,
+                "version": f"18.6.0-ota-{sha[:8]}",
+                "sha256": sha,
+                "size": len(body),
+                "mtime": int(st.st_mtime),
+                "bundle_url": "/api/ui/bundle",
+            })
+
+        if path == "/api/ui/bundle":
+            valley = self._resolve_valley_html()
+            if not valley.exists():
+                return self._json({"ok": False, "error": "valley_v16.html not found"}, 404)
+            body = valley.read_bytes()
+            sha = hashlib.sha256(body).hexdigest()
             self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self._send_cors_headers()
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("X-Valley-SHA256", sha)
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(raw)
+            self.wfile.write(body)
             return
 
         if path in ("/", "/index.html", "/valley_v16.html"):
-            here = pathlib.Path(__file__).resolve().parent
-            valley = next(
-                (p for p in (here / "web" / "valley_v16.html", here / "valley_v16.html") if p.exists()),
-                here / "web" / "valley_v16.html",
-            )
-            if not valley.exists():
-                alt = pathlib.Path("/content/drive/MyDrive/majoranawp/valley.html")
-                if alt.exists():
-                    shutil.copy2(alt, valley)
+            valley = self._resolve_valley_html()
             if valley.exists():
                 body = valley.read_bytes()
             else:
@@ -2491,6 +2689,7 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
         if path == "/api/stream":
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
+            self._send_cors_headers()
             self.send_header("Cache-Control", "no-cache")
             self.send_header("Connection", "keep-alive")
             self.end_headers()
@@ -2547,6 +2746,38 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
                 return self._json(mod.get_role_skills_audit(), 200)
             except Exception as exc:
                 return self._json({"ok": False, "error": str(exc)}, 500)
+
+        if path == "/api/secrets":
+            sec = _read_secrets_dict()
+            status_map = {}
+            for k in _KNOWN_SECRET_KEYS:
+                val = (os.environ.get(k, "") or str(sec.get(k, "") or "")).strip()
+                status_map[k] = bool(val)
+            return self._json({
+                "ok": True,
+                "keys": status_map,
+                "configured_count": sum(1 for v in status_map.values() if v),
+                "storage_label": _cold_storage_label("config/secrets.json"),
+                "drive_sync_ready": _gdrive_is_mounted() or bool(_gdrive_token()),
+            })
+
+        if path == "/api/agents/roster":
+            manifest_path = pathlib.Path(__file__).resolve().parent / "role_skills_manifest.json"
+            roster = read_json(str(manifest_path)) if manifest_path.exists() else {}
+            return self._json({"ok": True, "roster": roster, "agents": STATE.get("agents") or {}})
+
+        if path == "/api/session/status":
+            sfile = pathlib.Path(f"{COLD}/runs/session_state.json")
+            saved = read_json(str(sfile)) if sfile.exists() else {}
+            req_repo = (qs.get("repo") or [""])[0].strip()
+            last_repo = saved.get("repo") or STATE.get("repo") or ""
+            can_resume = bool(saved.get("task_id")) and (not req_repo or req_repo == last_repo)
+            return self._json({
+                "ok": True,
+                "resumable": can_resume,
+                "last_active_repo": last_repo,
+                "session": saved if can_resume else None,
+            })
 
         if path == "/api/llm/cooldowns":
             try:
@@ -2617,6 +2848,124 @@ class FactoryHandler(http.server.BaseHTTPRequestHandler):
 
         if path == "/api/watchdog/ping":
             return self._json({"ok": True})
+
+        if path == "/api/secrets":
+            raw_keys = body.get("keys") if isinstance(body.get("keys"), dict) else body
+            sec = _read_secrets_dict()
+            updated_keys = []
+            for k in _KNOWN_SECRET_KEYS:
+                v = raw_keys.get(k) if isinstance(raw_keys, dict) else None
+                if isinstance(v, str) and v.strip():
+                    clean_v = v.strip()
+                    sec[k] = clean_v
+                    os.environ[k] = clean_v
+                    updated_keys.append(k)
+            if updated_keys:
+                _write_secrets_dict(sec)
+            mirrored = False
+            if updated_keys and not _gdrive_is_mounted() and _gdrive_token():
+                sp = pathlib.Path(f"{COLD}/config/secrets.json")
+                if sp.exists():
+                    mirrored = _gdrive_upsert_bytes(["config", "secrets.json"], sp.read_bytes(), "application/json")
+            status_map = {
+                k: bool((os.environ.get(k, "") or str(sec.get(k, "") or "")).strip())
+                for k in _KNOWN_SECRET_KEYS
+            }
+            return self._json({
+                "ok": True,
+                "updated_count": len(updated_keys),
+                "keys": status_map,
+                "configured_count": sum(1 for v in status_map.values() if v),
+                "mirrored_to_drive": mirrored,
+            })
+
+        if path == "/api/pause":
+            if "paused" in body:
+                if body.get("paused"):
+                    PAUSED_EVENT.set()
+                else:
+                    PAUSED_EVENT.clear()
+            else:
+                if PAUSED_EVENT.is_set():
+                    PAUSED_EVENT.clear()
+                else:
+                    PAUSED_EVENT.set()
+            return self._json({"ok": True, "paused": PAUSED_EVENT.is_set()})
+
+        if path == "/api/cancel":
+            CANCEL_EVENT.set()
+            PAUSED_EVENT.clear()
+            return self._json({"ok": True, "cancelled": True})
+
+        if path == "/api/hitl/pause":
+            next_paused = bool(body.get("paused", True))
+            if next_paused:
+                PAUSED_EVENT.set()
+            else:
+                PAUSED_EVENT.clear()
+            return self._json({"ok": True, "paused": next_paused, "ahri_gate": {"paused": next_paused}})
+
+        if path == "/api/session/exit":
+            repo = (body.get("repo") or STATE.get("repo") or "my-vite-app").strip()
+            sfile = pathlib.Path(f"{COLD}/runs/session_state.json")
+            sfile.parent.mkdir(parents=True, exist_ok=True)
+            doc = {
+                "repo": repo,
+                "task_id": STATE.get("task_id") or f"saved-{int(time.time())}",
+                "stage": STATE.get("stage") or "IDLE",
+                "saved_at": datetime.datetime.utcnow().isoformat(),
+            }
+            write_json(str(sfile), doc)
+            return self._json({"ok": True, "saved": doc})
+
+        if path == "/api/session/resume":
+            repo = (body.get("repo") or STATE.get("repo") or "").strip()
+            sfile = pathlib.Path(f"{COLD}/runs/session_state.json")
+            saved = read_json(str(sfile)) if sfile.exists() else {}
+            if not saved or (repo and saved.get("repo") and saved.get("repo") != repo):
+                return self._json({"ok": False, "error": "No saved session to resume for this repo."}, 404)
+            PAUSED_EVENT.clear()
+            CANCEL_EVENT.clear()
+            return self._json({
+                "ok": True,
+                "repo": saved.get("repo") or repo,
+                "task_id": saved.get("task_id") or "resumed",
+                "stage_resumed": saved.get("stage") or "IDLE",
+            })
+
+        if path == "/api/research/generate":
+            topic = str(body.get("topic") or "").strip()
+            if not topic:
+                return self._json({"ok": False, "error": "topic is required"}, 400)
+            out_dir = pathlib.Path(f"{COLD}/runs/research")
+            out_dir.mkdir(parents=True, exist_ok=True)
+            rid = f"research-{int(time.time())}"
+            report_md = f"# Research Brief: {topic}\n\nGenerated at {datetime.datetime.utcnow().isoformat()}Z.\n"
+            (out_dir / f"{rid}.md").write_text(report_md, encoding="utf-8")
+            append_event("research", rid, f"Generated research brief for: {topic[:80]}")
+            return self._json({"ok": True, "run_id": rid, "topic": topic, "markdown": report_md})
+
+        if path == "/api/tts":
+            return self._json({"ok": False, "fallback": "speechSynthesis", "detail": "Client speechSynthesis fallback active."}, 200)
+
+        if path == "/api/upload/md":
+            target_kind = str(body.get("target") or "inbox").strip().lower()
+            filename = pathlib.Path(str(body.get("filename") or "notes.md")).name
+            if not filename.endswith(".md"):
+                filename += ".md"
+            content = str(body.get("content") or "")
+            repo = safe_repo_name(body.get("repo") or STATE.get("repo") or "my-vite-app")
+            if target_kind == "repo":
+                dst = pathlib.Path(ensure_hot_repo(repo)) / "docs" / filename
+            elif target_kind == "runs":
+                dst = pathlib.Path(f"{COLD}/runs/docs") / filename
+            else:
+                dst = pathlib.Path(f"{COLD}/inbox") / filename
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(content, encoding="utf-8")
+            if target_kind == "inbox":
+                (pathlib.Path(f"{COLD}/inbox") / "latest_plan.md").write_text(content, encoding="utf-8")
+            return self._json({"ok": True, "path": str(dst), "bytes": len(content)})
 
         if path == "/api/repos/create":
             try:

@@ -143,6 +143,47 @@ export class DriveStorage {
     return res.text();
   }
 
+  /**
+   * Resolves a nested Drive path such as ['colab_agent_workspace', 'config', 'secrets.json']
+   * and returns its text content, or null if any segment is missing.
+   */
+  async readFileByPath(pathParts: string[]): Promise<string | null> {
+    if (this.mode === 'app_data_folder' || pathParts.length === 0) return null;
+    let parentId: string | null = null;
+    for (let i = 0; i < pathParts.length; i++) {
+      const seg = pathParts[i];
+      const isFolder = i < pathParts.length - 1;
+      const escaped = seg.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const qParts = [`trashed = false`, `name = '${escaped}'`];
+      if (isFolder) {
+        qParts.push(`mimeType = 'application/vnd.google-apps.folder'`);
+      } else {
+        qParts.push(`mimeType != 'application/vnd.google-apps.folder'`);
+      }
+      if (parentId) {
+        qParts.push(`'${parentId}' in parents`);
+      }
+      const params = new URLSearchParams({
+        spaces: 'drive',
+        pageSize: '10',
+        q: qParts.join(' and '),
+        fields: 'files(id,name,mimeType,modifiedTime)',
+      });
+      const res = await fetch(`${DRIVE_API_BASE}/files?${params.toString()}`, {
+        headers: await this.headers(),
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { files?: DriveFileMeta[] };
+      const match = (data.files ?? [])[0];
+      if (!match) return null;
+      if (!isFolder) {
+        return this.readTextFile(match.id);
+      }
+      parentId = match.id;
+    }
+    return null;
+  }
+
   async upsertTextFile(name: string, content: string, existingId?: string): Promise<DriveFileMeta> {
     const boundary = `m4n_${Date.now()}`;
     const metadata: Record<string, unknown> = existingId

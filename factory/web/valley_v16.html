@@ -2459,7 +2459,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
       setCardExploded(flag, spreadPx = this.zSpread) {
         this.exploded = Boolean(flag);
         this.zSpread = spreadPx;
-        this.cardMountEl.classList.toggle('av-exploded', this.exploded);
+        if (this.cardMountEl) this.cardMountEl.classList.toggle('av-exploded', this.exploded);
         this.applyCardZDepth();
       }
 
@@ -5625,7 +5625,10 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
     const badge = $('filesRepoBadge');
     if (badge) badge.textContent = repo;
     const link = $('openPreviewTabLink');
-    if (link) link.href = `/preview/${encodeURIComponent(repo)}/index.html`;
+    if (link) {
+      const pu = `/preview/${encodeURIComponent(repo)}/index.html`;
+      link.href = window.__valleyResolveUrl ? window.__valleyResolveUrl(pu) : pu;
+    }
     const list = $('fileTreeList');
     if (!list) return;
     list.innerHTML = '<div style="padding:6px; opacity:0.65;">Loading files...</div>';
@@ -5713,7 +5716,10 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
       if (ed) ed.value = data.content || '';
       if (isHtml) {
         const link = $('openPreviewTabLink');
-        if (link) link.href = `/preview/${encodeURIComponent(repo)}/${relPath}`;
+        if (link) {
+          const pu = `/preview/${encodeURIComponent(repo)}/${relPath}`;
+          link.href = window.__valleyResolveUrl ? window.__valleyResolveUrl(pu) : pu;
+        }
       }
       setStatus(`Loaded ${relPath} (${data.size} bytes)`, false);
     } catch (err) {
@@ -5724,7 +5730,10 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
   function showHtmlPreview() {
     const repo = currentRepo();
     const target = (currentFilePath && currentFilePath.toLowerCase().endsWith('.html')) ? currentFilePath : 'index.html';
-    const url = `/preview/${encodeURIComponent(repo)}/${target}?t=${Date.now()}`;
+    const rawUrl = `/preview/${encodeURIComponent(repo)}/${target}?t=${Date.now()}`;
+    const rawLink = `/preview/${encodeURIComponent(repo)}/${target}`;
+    const url = window.__valleyResolveUrl ? window.__valleyResolveUrl(rawUrl) : rawUrl;
+    const linkUrl = window.__valleyResolveUrl ? window.__valleyResolveUrl(rawLink) : rawLink;
     const wrap = $('htmlPreviewWrap');
     const frame = $('htmlPreviewFrame');
     const lbl = $('htmlPreviewLabel');
@@ -5732,8 +5741,16 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
     if (wrap) wrap.style.display = 'block';
     if (frame) frame.src = url;
     if (lbl) lbl.textContent = `Preview: ${repo}/${target}`;
-    if (link) link.href = `/preview/${encodeURIComponent(repo)}/${target}`;
+    if (link) link.href = linkUrl;
   }
+  $('openPreviewTabLink')?.addEventListener('click', (ev) => {
+    const link = ev.currentTarget;
+    if (!link) return;
+    const rawHref = link.getAttribute('href') || '';
+    if (rawHref.startsWith('/preview/') && window.__valleyResolveUrl) {
+      link.href = window.__valleyResolveUrl(rawHref);
+    }
+  });
 
   $('toggleNewProjBtn')?.addEventListener('click', () => {
     const d = $('newProjDrawer');
@@ -5968,13 +5985,34 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
   function renderBrainstorm(doc) {
     bsState = doc;
     if (!doc || doc.status !== 'pending' || !Array.isArray(doc.plans) || !doc.plans.length) {
-      bsBox.classList.remove('show');
+      if (bsBox.dataset.userOpened === '1') {
+        bsBox.classList.add('show');
+        bsBox.style.display = '';
+        if (bsTimer) bsTimer.textContent = 'Ready';
+        bsList.innerHTML = '';
+        const emptyCard = document.createElement('div');
+        emptyCard.className = 'v17-bs-card';
+        const et = document.createElement('div');
+        et.className = 'v17-bs-title';
+        et.textContent = 'No pending Shiranui plans yet — tap Re-Brainstorm';
+        const ew = document.createElement('div');
+        ew.className = 'v17-bs-why';
+        ew.textContent = 'Tap Re-Brainstorm above to generate 3 fresh council plans for the active repository.';
+        emptyCard.appendChild(et);
+        emptyCard.appendChild(ew);
+        bsList.appendChild(emptyCard);
+        const refBtn = document.getElementById('v17BsRefresh');
+        if (refBtn) refBtn.disabled = false;
+      } else {
+        bsBox.classList.remove('show');
+      }
       if (doc && doc.status === 'auto_dispatched') {
         showBuildSuccess(doc.dispatched_task_id || doc.last_task_id, '5m elapsed — auto-dispatched Mai Shiranui\'s plan!');
       }
       return;
     }
     bsBox.classList.add('show');
+    bsBox.style.display = '';
     bsDeadlineMs = Date.now() + (Number(doc.remaining_sec || 0) * 1000);
     if (okSub) okSub.textContent = 'Build merged! Pick a Shiranui plan below, or Mai Shiranui\'s plan auto-starts in ' + fmtMMSS(doc.remaining_sec || 900) + '.';
     bsList.innerHTML = '';
@@ -6005,6 +6043,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
             body: JSON.stringify({ plan_id: plan.id })
           }).then(x => x.json());
           if (r && r.ok) {
+            delete bsBox.dataset.userOpened;
             bsBox.classList.remove('show');
             showBuildSuccess(r.task_id, 'Queued ' + plan.author + '\'s plan: ' + plan.title);
           }
@@ -6043,6 +6082,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
         body: JSON.stringify({ action: 'dismiss' })
       });
     } catch (_) {}
+    delete bsBox.dataset.userOpened;
     bsBox.classList.remove('show');
   });
   document.getElementById('v17BsRefresh')?.addEventListener('click', async () => {
@@ -6180,7 +6220,10 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
       window._v17ActiveFile = { root: rootKind, repo, path: relPath };
       if (isHtml && rootKind === 'hot') {
         const link = document.getElementById('openPreviewTabLink');
-        if (link) link.href = `/preview/${encodeURIComponent(repo)}/${relPath.split('/').map(encodeURIComponent).join('/')}`;
+        if (link) {
+          const pu = `/preview/${encodeURIComponent(repo)}/${relPath.split('/').map(encodeURIComponent).join('/')}`;
+          link.href = window.__valleyResolveUrl ? window.__valleyResolveUrl(pu) : pu;
+        }
       }
       setExplorerStatus(`Loaded ${relPath} (${rd.size} bytes)`, false);
       // Highlight active row
@@ -6293,7 +6336,8 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
   document.getElementById('downloadFileBtn')?.addEventListener('click', () => {
     const af = window._v17ActiveFile;
     if (!af || !af.path) { setExplorerStatus('Select a file first.', true); return; }
-    window.open(`/api/files/download?root=${encodeURIComponent(af.root)}&repo=${encodeURIComponent(af.repo)}&path=${encodeURIComponent(af.path)}`, '_blank');
+    const rawDl = `/api/files/download?root=${encodeURIComponent(af.root)}&repo=${encodeURIComponent(af.repo)}&path=${encodeURIComponent(af.path)}`;
+    window.open(window.__valleyResolveUrl ? window.__valleyResolveUrl(rawDl) : rawDl, '_blank');
   });
 
   // Wire mobile Files tab + desktop Files tab
@@ -6955,10 +6999,10 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
   if (!btn) return;
   const modal = document.createElement('div');
   modal.id = 'v17GmailModal';
-  modal.style.cssText = 'display:none;position:fixed;top:58px;right:14px;z-index:10070;width:min(92vw,340px);padding:14px;border-radius:12px;background:rgba(16,18,24,0.98);color:#f3ede2;border:1.5px solid var(--border-gold,#d4a64a);box-shadow:0 16px 40px rgba(0,0,0,0.65);font-size:12px;';
+  modal.style.cssText = 'display:none;position:fixed;top:58px;right:14px;z-index:10070;width:min(92vw,360px);max-height:82dvh;overflow-y:auto;padding:14px;border-radius:12px;background:rgba(16,18,24,0.98);color:#f3ede2;border:1.5px solid var(--border-gold,#d4a64a);box-shadow:0 16px 40px rgba(0,0,0,0.65);font-size:12px;';
   modal.innerHTML =
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
-      '<strong style="color:var(--border-gold,#d4a64a);display:inline-flex;align-items:center;gap:6px;"><span class="kintsugi-ico" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="4.6" width="14.4" height="10.8" rx="1.8" fill="currentColor" fill-opacity="0.07"/><path d="M3.2 5.4L10 10.6L16.8 5.4" stroke="#D4A64A" stroke-width="1.65"/><circle cx="10" cy="10.8" r="1.2" fill="#C94032" stroke="none"/></svg></span><span>Gmail Notifications</span></strong>' +
+      '<strong style="color:var(--border-gold,#d4a64a);display:inline-flex;align-items:center;gap:6px;"><span class="kintsugi-ico" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="4.6" width="14.4" height="10.8" rx="1.8" fill="currentColor" fill-opacity="0.07"/><path d="M3.2 5.4L10 10.6L16.8 5.4" stroke="#D4A64A" stroke-width="1.65"/><circle cx="10" cy="10.8" r="1.2" fill="#C94032" stroke="none"/></svg></span><span>Cloud Settings &amp; API Keys Vault</span></strong>' +
       '<button type="button" id="v17GmailClose" style="background:transparent;border:none;color:#f3ede2;font-size:14px;cursor:pointer;">✕</button>' +
     '</div>' +
     '<div style="font-size:10.5px;opacity:0.8;margin-bottom:8px;">Sends formatted emails (no raw Markdown) for HITL Ready, Merged Changelog, and Shiranui Council (5m).</div>' +
@@ -6967,11 +7011,85 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
     '<div style="margin-bottom:6px;"><div style="font-size:10px;opacity:0.75;margin-bottom:2px;">Apps Script Webhook URL (HTTPS — recommended for Colab)</div><input type="url" id="v17GmailWebhook" class="form-control font-mono" style="font-size:12px;" placeholder="https://script.google.com/macros/s/.../exec"/></div>' +
     '<div style="margin-bottom:6px;"><div style="font-size:10px;opacity:0.75;margin-bottom:2px;">Or Google App Password (SMTP 465/587, 16 chars)</div><input type="password" id="v17GmailPw" class="form-control font-mono" style="font-size:13px;" placeholder="Leave blank to keep saved"/></div>' +
     '<div style="display:flex;gap:6px;margin-top:8px;">' +
-      '<button type="button" class="btn-primary" id="v17GmailSave" style="flex:1;padding:6px 10px;">Save</button>' +
+      '<button type="button" class="btn-primary" id="v17GmailSave" style="flex:1;padding:6px 10px;">Save Gmail</button>' +
       '<button type="button" class="btn-secondary" id="v17GmailTest" style="flex:1;padding:6px 10px;border-color:var(--matcha,#6ea87c);color:var(--matcha,#6ea87c);">Send Test</button>' +
     '</div>' +
-    '<div id="v17GmailMsg" class="font-mono" style="font-size:10px;margin-top:7px;color:var(--text-muted);"></div>';
+    '<div id="v17GmailMsg" class="font-mono" style="font-size:10px;margin-top:7px;color:var(--text-muted);"></div>' +
+    '<div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(212,166,74,0.35);">' +
+      '<div style="font-weight:700;color:var(--border-gold,#d4a64a);margin-bottom:4px;">API Keys Vault (Live Colab + Drive Mirror)</div>' +
+      '<div style="font-size:10px;opacity:0.78;margin-bottom:6px;">Paste keys once in-app — saved to <code>secrets.json</code> (chmod 600) &amp; exported live. Leave blank to keep existing.</div>' +
+      '<div id="v186VaultStatus" class="font-mono" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;font-size:9.5px;"></div>' +
+      '<div id="v186VaultInputs" style="display:grid;grid-template-columns:1fr;gap:5px;">' +
+        '<input type="password" data-vault-key="GEMINI_API_KEY" class="form-control font-mono" style="font-size:11.5px;padding:6px 8px;" placeholder="GEMINI_API_KEY (AIza...)"/>' +
+        '<input type="password" data-vault-key="NVIDIA_API_KEY" class="form-control font-mono" style="font-size:11.5px;padding:6px 8px;" placeholder="NVIDIA_API_KEY (nvapi-...)"/>' +
+        '<input type="password" data-vault-key="GROQ_API_KEY" class="form-control font-mono" style="font-size:11.5px;padding:6px 8px;" placeholder="GROQ_API_KEY (gsk_...)"/>' +
+        '<input type="password" data-vault-key="CEREBRAS_API_KEY" class="form-control font-mono" style="font-size:11.5px;padding:6px 8px;" placeholder="CEREBRAS_API_KEY (csk-...)"/>' +
+        '<input type="password" data-vault-key="MISTRAL_API_KEY" class="form-control font-mono" style="font-size:11.5px;padding:6px 8px;" placeholder="MISTRAL_API_KEY"/>' +
+        '<input type="password" data-vault-key="HF_TOKEN" class="form-control font-mono" style="font-size:11.5px;padding:6px 8px;" placeholder="HF_TOKEN (hf_...)"/>' +
+        '<input type="password" data-vault-key="CLOUDFLARE_API_TOKEN" class="form-control font-mono" style="font-size:11.5px;padding:6px 8px;" placeholder="CLOUDFLARE_API_TOKEN"/>' +
+        '<input type="password" data-vault-key="OPENROUTER_API_KEY" class="form-control font-mono" style="font-size:11.5px;padding:6px 8px;" placeholder="OPENROUTER_API_KEY (sk-or-...)"/>' +
+        '<input type="password" data-vault-key="OPENAI_API_KEY" class="form-control font-mono" style="font-size:11.5px;padding:6px 8px;" placeholder="OPENAI_API_KEY (sk-...)"/>' +
+      '</div>' +
+      '<button type="button" class="btn-primary" id="v186VaultSaveBtn" style="width:100%;margin-top:8px;padding:7px 10px;">Save API Keys to Vault</button>' +
+      '<div id="v186VaultMsg" class="font-mono" style="font-size:10px;margin-top:6px;color:var(--text-muted);"></div>' +
+    '</div>';
   document.body.appendChild(modal);
+
+  async function loadSecretsVault() {
+    const statusBox = document.getElementById('v186VaultStatus');
+    const msg = document.getElementById('v186VaultMsg');
+    if (!statusBox) return;
+    try {
+      const r = await fetch('/api/secrets', { cache: 'no-store' });
+      const d = await r.json();
+      if (!d || !d.ok || !d.keys) return;
+      statusBox.innerHTML = '';
+      Object.keys(d.keys).forEach((k) => {
+        const chip = document.createElement('span');
+        const active = !!d.keys[k];
+        chip.style.cssText = 'padding:2px 6px;border-radius:6px;border:1px solid ' + (active ? 'rgba(110,168,124,0.65);color:#86efac;background:rgba(110,168,124,0.12)' : 'rgba(255,255,255,0.16);color:#9ca3af;background:rgba(255,255,255,0.04)');
+        chip.textContent = (active ? '✓ ' : '· ') + k.replace('_API_KEY', '').replace('_API_TOKEN', '');
+        statusBox.appendChild(chip);
+      });
+      if (msg) {
+        msg.style.color = d.configured_count > 0 ? '#6ea87c' : '#d4a64a';
+        msg.textContent = `${d.configured_count} key(s) active · ${d.storage_label || 'secrets.json'}`;
+      }
+    } catch (_) {}
+  }
+
+  document.getElementById('v186VaultSaveBtn')?.addEventListener('click', async () => {
+    const msg = document.getElementById('v186VaultMsg');
+    const inputs = Array.from(document.querySelectorAll('#v186VaultInputs input[data-vault-key]'));
+    const payload = {};
+    inputs.forEach((inp) => {
+      const k = inp.getAttribute('data-vault-key');
+      const v = (inp.value || '').trim();
+      if (k && v) payload[k] = v;
+    });
+    if (!Object.keys(payload).length) {
+      if (msg) { msg.style.color = '#d4a64a'; msg.textContent = 'Enter at least one API key to save.'; }
+      return;
+    }
+    if (msg) { msg.style.color = '#d4a64a'; msg.textContent = 'Saving encrypted keys to Colab Vault...'; }
+    try {
+      const r = await fetch('/api/secrets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keys: payload })
+      });
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.error || 'Vault save failed');
+      inputs.forEach((inp) => { inp.value = ''; });
+      if (msg) {
+        msg.style.color = '#6ea87c';
+        msg.textContent = `✓ Saved ${d.updated_count} key(s) live` + (d.mirrored_to_drive ? ' & mirrored to Drive!' : '!');
+      }
+      loadSecretsVault();
+    } catch (e) {
+      if (msg) { msg.style.color = '#f87171'; msg.textContent = e.message; }
+    }
+  });
 
   async function loadGmailCfg() {
     const msg = document.getElementById('v17GmailMsg');
@@ -6998,7 +7116,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
   btn.addEventListener('click', () => {
     const show = modal.style.display === 'none' || !modal.style.display;
     modal.style.display = show ? 'block' : 'none';
-    if (show) loadGmailCfg();
+    if (show) { loadGmailCfg(); loadSecretsVault(); }
   });
   document.getElementById('v17GmailClose')?.addEventListener('click', () => { modal.style.display = 'none'; });
 
@@ -7097,6 +7215,10 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
   const box = document.getElementById('v17BrainstormBox');
   if (!box) return;
   function syncCouncilVisibility() {
+    if (box.dataset.userOpened === '1') {
+      box.style.display = '';
+      return;
+    }
     const activeNode = document.querySelector('.pipe-node.active');
     const txt = activeNode ? (activeNode.textContent || '').toUpperCase() : '';
     const isBusy = txt.includes('CODE') || txt.includes('GATE') || txt.includes('INSPECT') || txt.includes('MERGE');
@@ -7386,11 +7508,39 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
     return voices.find(v => /^en/i.test(v.lang || '')) || voices[0];
   }
 
+  let _maiAudioEl = null;
   function speakAsInkMai(text) {
-    if (!voiceOn || !('speechSynthesis' in window) || !text) return;
+    if (!voiceOn || !text) return;
+    const clean = String(text).replace(/[`*_#>-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 420);
+    if (!clean) return;
+    if (_maiAudioEl) { try { _maiAudioEl.pause(); _maiAudioEl.src = ''; } catch (_) {} _maiAudioEl = null; }
+    if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (_) {} }
+    if (window.location.protocol !== 'file:') {
+      fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: clean, voice: 'ink_mai', speed: 1.08 })
+      }).then(function (r) {
+        if (!r.ok || (r.headers.get('content-type') || '').indexOf('audio') === -1) throw new Error('fallback');
+        return r.blob();
+      }).then(function (blob) {
+        const url = URL.createObjectURL(blob);
+        const a = new Audio(url);
+        _maiAudioEl = a;
+        a.onended = function () { URL.revokeObjectURL(url); if (_maiAudioEl === a) _maiAudioEl = null; };
+        a.onerror = function () { URL.revokeObjectURL(url); };
+        a.play().catch(function () { URL.revokeObjectURL(url); });
+      }).catch(function () {
+        speakAsInkMaiFallback(clean);
+      });
+      return;
+    }
+    speakAsInkMaiFallback(clean);
+  }
+  function speakAsInkMaiFallback(clean) {
+    if (!voiceOn || !('speechSynthesis' in window) || !clean) return;
     try {
       window.speechSynthesis.cancel();
-      const clean = String(text).replace(/[`*_#>-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 420);
       const u = new SpeechSynthesisUtterance(clean);
       const v = pickInkMaiVoice();
       if (v) {
@@ -8232,7 +8382,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
     </div>
     <div class="f4-tb-right">
       <button class="sym-icon-btn f4-ico-btn" id="f4-newfile-btn" type="button" data-tip="New File" aria-label="New File"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-      <button class="sym-icon-btn f4-ico-btn" id="f4-exp-refresh" type="button" data-tip="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.1 5.4"/><path d="M20 4v7h-7"/><circle cx="12" cy="12" r="1.4" fill="#d4a64a" stroke="none"/></svg></button>
+      <button class="sym-icon-btn f4-ico-btn" id="f4-refresh-btn" type="button" data-tip="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.1 5.4"/><path d="M20 4v7h-7"/><circle cx="12" cy="12" r="1.4" fill="#d4a64a" stroke="none"/></svg></button>
       <button class="sym-icon-btn f4-ico-btn" id="f4-exit-btn" type="button" data-tip="Close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </div>
@@ -8867,14 +9017,15 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
       repo: expState.repo,
       path: expState.openPath,
     });
-    window.open("/api/files/download?" + qs.toString(), "_blank");
+    const rawDl = "/api/files/download?" + qs.toString();
+    window.open(window.__valleyResolveUrl ? window.__valleyResolveUrl(rawDl) : rawDl, "_blank");
   }
 
   // Wire controls (capture-phase overrides old broken ?scope= listener cleanly)
   document.querySelectorAll("#f4-terminal-modal .f4-tab").forEach((b) => {
     b.addEventListener("click", () => setActiveTab(b.dataset.f4Tab));
   });
-  $("f4-exp-refresh")?.addEventListener("click", (e) => { e.stopImmediatePropagation(); loadTree(); }, true);
+  $("f4-refresh-btn")?.addEventListener("click", (e) => { e.stopImmediatePropagation(); loadTree(); }, true);
   $("f4-scope")?.addEventListener("change", (e) => { e.stopImmediatePropagation(); expState.subdir = ""; loadTree(); }, true);
   $("f4-repo")?.addEventListener("change", () => { expState.subdir = ""; loadTree(); });
   $("f4-up-btn")?.addEventListener("click", () => {
@@ -9625,11 +9776,181 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 #v185-toast.show { display: block; }
+.v184-ctrl-cluster {
+  pointer-events: auto !important;
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+}
+.v184-ctrl-btn {
+  pointer-events: auto !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+}
+.v184-ctrl-btn.resume-hud {
+  background: rgba(52, 211, 153, 0.18);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+.v184-ctrl-btn.resume-hud:hover {
+  background: rgba(52, 211, 153, 0.32);
+}
+body.vwm-active-mode .stage-hud-top .v184-ctrl-btn {
+  height: 24px !important;
+  padding: 0 8px !important;
+  font-size: 11px !important;
+}
 body.v185-intro-nameplates .av-nameplate {
   opacity: 0.94 !important;
   transform: translateX(-50%) translateY(0px) scale(1) !important;
 }
 </style>
+
+<style id="v185-adaptive-viewport-css">
+/* Universal Adaptive Phone & Landscape Viewport Containment (device-agnostic) */
+html, body {
+  max-width: 100vw !important;
+  overflow-x: clip !important;
+  box-sizing: border-box !important;
+}
+#appShell, #stagePane {
+  max-width: 100vw !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  box-sizing: border-box !important;
+}
+
+/* Clamp top HUD, bottom dock, and tab bars strictly inside safe-area insets with smooth touch scroll */
+.stage-hud-top {
+  max-width: calc(100vw - max(12px, env(safe-area-inset-left) + env(safe-area-inset-right))) !important;
+  box-sizing: border-box !important;
+}
+.stage-hud-top .hud-cluster,
+#f1-bottom-dock,
+.os-tabs,
+.v16-tabs {
+  max-width: calc(100vw - max(12px, env(safe-area-inset-left) + env(safe-area-inset-right))) !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  flex-wrap: nowrap !important;
+  -webkit-overflow-scrolling: touch !important;
+  scrollbar-width: none !important;
+  box-sizing: border-box !important;
+}
+.stage-hud-top .hud-cluster::-webkit-scrollbar,
+#f1-bottom-dock::-webkit-scrollbar,
+.os-tabs::-webkit-scrollbar,
+.v16-tabs::-webkit-scrollbar {
+  display: none !important;
+}
+#f1-bottom-dock > *,
+.os-tabs > *,
+.v16-tabs > *,
+.stage-hud-top .hud-cluster > * {
+  flex-shrink: 0 !important;
+}
+
+/* Portrait phones: compact touch-friendly top HUD & safe-area bottom dock so zero buttons clip */
+@media (max-width: 899px) and (orientation: portrait) {
+  .stage-hud-top {
+    top: max(6px, env(safe-area-inset-top)) !important;
+    left: max(6px, env(safe-area-inset-left)) !important;
+    right: max(6px, env(safe-area-inset-right)) !important;
+    gap: 4px !important;
+  }
+  .stage-hud-top .hud-bar {
+    min-height: 36px !important;
+    padding: 3px 8px !important;
+    gap: 5px !important;
+  }
+  .stage-hud-top .btn-action,
+  .stage-hud-top .hud-mini-btn,
+  .stage-hud-top .v184-ctrl-btn {
+    min-width: auto !important;
+    min-height: 32px !important;
+    height: 32px !important;
+    padding: 0 9px !important;
+    font-size: 11px !important;
+  }
+  #f1-bottom-dock {
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    bottom: max(6px, env(safe-area-inset-bottom)) !important;
+    justify-content: flex-start !important;
+    padding: 4px 6px !important;
+    gap: 4px !important;
+  }
+  #v185-resume-pill,
+  #ug-council-pill {
+    max-width: calc(100vw - 16px) !important;
+    bottom: calc(max(6px, env(safe-area-inset-bottom)) + 64px) !important;
+  }
+}
+
+/* Landscape phones & short viewports: respect camera cutouts, scrollable slim top bar, bounded drawers */
+@media (orientation: landscape) and (max-height: 540px) {
+  body.vwm-active-mode .stage-hud-top,
+  .stage-hud-top {
+    left: 0 !important;
+    right: 0 !important;
+    max-width: 100vw !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding-left: max(10px, env(safe-area-inset-left)) !important;
+    padding-right: max(10px, env(safe-area-inset-right)) !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    flex-wrap: nowrap !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  body.vwm-active-mode .stage-hud-top .hud-cluster,
+  .stage-hud-top .hud-cluster {
+    overflow: visible !important;
+    max-width: none !important;
+    gap: 4px !important;
+  }
+  .stage-hud-top .btn-action,
+  .stage-hud-top .hud-mini-btn,
+  .stage-hud-top .v184-ctrl-btn {
+    min-width: auto !important;
+    min-height: 26px !important;
+    height: 26px !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+  }
+  #f1-bottom-dock {
+    bottom: max(4px, env(safe-area-inset-bottom)) !important;
+    padding: 3px 6px !important;
+    gap: 4px !important;
+  }
+  #f1-bottom-dock button {
+    min-height: 30px !important;
+    height: 30px !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+  }
+  #v16-drawer,
+  #v17InkMaiDrawer,
+  #rlab-drawer,
+  #f2-inspect-card,
+  #f3-research-modal .f3-shell,
+  #f4-terminal-modal .f4-shell {
+    max-height: calc(100dvh - 42px) !important;
+    max-width: calc(100vw - max(16px, env(safe-area-inset-left) + env(safe-area-inset-right))) !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
+  }
+  #v185-resume-pill,
+  #ug-council-pill {
+    bottom: max(42px, calc(env(safe-area-inset-bottom) + 40px)) !important;
+    max-width: calc(100vw - max(24px, env(safe-area-inset-left) + env(safe-area-inset-right))) !important;
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+  }
+}
+</style>
+
 <script id="v185-session-js">
 (function () {
   "use strict";
@@ -9785,6 +10106,41 @@ body.v185-intro-nameplates .av-nameplate {
       }
     });
     cluster.appendChild(btn);
+    if (!document.getElementById("v185-resume-hud-btn")) {
+      var rbtn = document.createElement("button");
+      rbtn.type = "button";
+      rbtn.id = "v185-resume-hud-btn";
+      rbtn.className = "v184-ctrl-btn resume-hud";
+      rbtn.title = "Resume last saved or interrupted session from Cold Drive";
+      rbtn.textContent = "Resume";
+      rbtn.addEventListener("click", async function () {
+        if (IS_OFFLINE) { showToast("Offline APK preview — connect to Colab to Resume.", 3500); return; }
+        rbtn.disabled = true;
+        rbtn.textContent = "Resuming...";
+        var repo = getActiveRepo();
+        try {
+          var rr = await fetch("/api/session/resume", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ repo: repo })
+          });
+          var rd = await rr.json();
+          if (rd.ok) {
+            var pill = document.getElementById("v185-resume-pill");
+            if (pill) pill.classList.remove("show");
+            showToast("Resumed " + rd.repo + " (" + rd.task_id + ") at " + rd.stage_resumed + "!", 5000);
+          } else {
+            showToast(rd.error || "No saved session to resume for this repo.", 4000);
+          }
+        } catch (_) {
+          showToast("Could not reach Colab runtime.", 4000);
+        } finally {
+          rbtn.disabled = false;
+          rbtn.textContent = "Resume";
+        }
+      });
+      cluster.appendChild(rbtn);
+    }
   }
 
   var _repoRestored = false;
@@ -9987,6 +10343,11 @@ body.v185-intro-nameplates .av-nameplate {
       if (shell) shell.setAttribute("data-mobile-tab", "build");
       var box = document.getElementById("v17BrainstormBox");
       if (box) {
+        box.dataset.userOpened = "1";
+        var panelBuild = document.getElementById("panel-build");
+        if (panelBuild && panelBuild.firstElementChild !== box) {
+          panelBuild.prepend(box);
+        }
         box.classList.add("show");
         box.style.display = "";
         box.classList.add("ug-flash-highlight");
@@ -10375,7 +10736,7 @@ body.v185-intro-nameplates .av-nameplate {
 
   // P1: Pause / Cancel hard-halt controls on Top-Left HUD
   function wirePauseCancel() {
-    var host = document.getElementById("f1-top-left");
+    var host = document.querySelector(".stage-hud-top .hud-cluster") || document.querySelector(".stage-hud-top") || document.getElementById("f1-top-left");
     if (!host || document.getElementById("v184-ctrl-cluster")) return;
     var wrap = document.createElement("div");
     wrap.id = "v184-ctrl-cluster";

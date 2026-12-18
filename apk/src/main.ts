@@ -1,6 +1,6 @@
 import releaseManifest from '../release/release_manifest.json';
 import { ValleyLauncher } from './app/launcher';
-import type { CloudConfig } from './bridge/valleyBridge';
+import { VALLEY_API_KEY_NAMES, type ApiKeysMap, type CloudConfig } from './bridge/valleyBridge';
 import { buildValleyBootstrapCommand } from './colab/bootstrapScript';
 import type { FlavorConfig, FlavorKey } from './colab/types';
 
@@ -10,6 +10,39 @@ declare const __GCP_PROJECT_ID__: string | undefined;
 declare const __OAUTH_WEB_CLIENT_ID__: string | undefined;
 
 const CLOUD_CONFIG_STORAGE_KEY = 'valley_cloud_cfg_v1';
+const API_KEYS_STORAGE_KEY = 'valley_api_keys_v1';
+
+function sanitizeApiKeys(raw: unknown): ApiKeysMap {
+  const clean: ApiKeysMap = {};
+  if (!raw || typeof raw !== 'object') return clean;
+  const obj = raw as Record<string, unknown>;
+  for (const name of VALLEY_API_KEY_NAMES) {
+    const val = obj[name];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      clean[name] = val.trim();
+    }
+  }
+  return clean;
+}
+
+function readStoredApiKeys(): ApiKeysMap {
+  try {
+    const raw = window.localStorage.getItem(API_KEYS_STORAGE_KEY);
+    if (!raw) return {};
+    return sanitizeApiKeys(JSON.parse(raw));
+  } catch {
+    return {};
+  }
+}
+
+function saveStoredApiKeys(keys: ApiKeysMap): void {
+  try {
+    // Stored locally on-device only; never logged.
+    window.localStorage.setItem(API_KEYS_STORAGE_KEY, JSON.stringify(sanitizeApiKeys(keys)));
+  } catch {
+    // Ignore storage quota / private-mode restrictions.
+  }
+}
 
 function readStoredCloudConfig(): Partial<CloudConfig> {
   try {
@@ -60,13 +93,47 @@ function bootstrapNativeBridge(): void {
       bootstrapCommand: buildValleyBootstrapCommand({
         coldFolderPath: config.coldFolderPath,
       }),
+      initialApiKeys: readStoredApiKeys(),
       onCloudConfigChanged: saveStoredCloudConfig,
+      onApiKeysChanged: saveStoredApiKeys,
     },
     (status) => {
       window.dispatchEvent(new CustomEvent('valley-watchdog-status', { detail: status }));
     },
-    (liveUrl) => {
-      window.location.href = liveUrl;
+    (liveUrl, authToken) => {
+      let cleanUrl = liveUrl.trim().replace(/\/+$/, '');
+      let resolvedToken = (authToken || '').trim();
+      try {
+        const parsed = new URL(cleanUrl);
+        const qTok = parsed.searchParams.get('token');
+        if (qTok && !resolvedToken) {
+          resolvedToken = qTok;
+        }
+        if (qTok) {
+          parsed.searchParams.delete('token');
+          cleanUrl = parsed.toString().replace(/\/+$/, '');
+        }
+      } catch {
+        // Keep cleanUrl as-is if URL parsing fails.
+      }
+      try {
+        window.localStorage.setItem('valley_server_url', cleanUrl);
+        if (resolvedToken) {
+          window.localStorage.setItem('valley_server_token', resolvedToken);
+        } else {
+          window.localStorage.removeItem('valley_server_token');
+        }
+      } catch {
+        // Ignore storage errors.
+      }
+      const otaWin = window as unknown as {
+        __valleyOtaHandover?: (url: string, token?: string) => void;
+      };
+      if (typeof otaWin.__valleyOtaHandover === 'function') {
+        otaWin.__valleyOtaHandover(cleanUrl, resolvedToken || undefined);
+      } else {
+        window.location.href = liveUrl;
+      }
     }
   );
 }

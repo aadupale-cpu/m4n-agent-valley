@@ -2,6 +2,8 @@ import { Capacitor } from '@capacitor/core';
 import { AuthClient } from '../auth/authClient';
 import {
   mountValleyBridge,
+  VALLEY_API_KEY_NAMES,
+  type ApiKeysMap,
   type CloudConfig,
   type OldBackupItem,
   type OnboardingStepCallback,
@@ -77,7 +79,9 @@ export interface LauncherEnv {
   webClientId: string;
   releaseBaseUrl: string;
   bootstrapCommand: string;
+  initialApiKeys?: ApiKeysMap;
   onCloudConfigChanged?: (cfg: CloudConfig) => void;
+  onApiKeysChanged?: (keys: ApiKeysMap) => void;
 }
 
 export class ValleyLauncher {
@@ -89,15 +93,17 @@ export class ValleyLauncher {
   readonly watchdog: RuntimeWatchdog;
 
   private releaseBaseUrl: string;
+  private apiKeys: ApiKeysMap = {};
   private selectedVariant: RuntimeVariant = readStoredVariant();
   private activeRuntimeId: string | null = null;
   private activeConn: ColabConnectionInfo | null = null;
   private activeLiveUrl: string | null = null;
-  private readonly onReady: (url: string) => void;
+  private readonly onReady: (url: string, authToken?: string) => void;
 
-  constructor(env: LauncherEnv, onStatus: (s: WatchdogStatus) => void, onReady: (url: string) => void) {
+  constructor(env: LauncherEnv, onStatus: (s: WatchdogStatus) => void, onReady: (url: string, authToken?: string) => void) {
     this.env = env;
     this.releaseBaseUrl = env.releaseBaseUrl.trim();
+    this.apiKeys = this.normalizeApiKeys(env.initialApiKeys ?? {});
     this.auth = new AuthClient({ flavor: env.flavorConfig, webClientId: env.webClientId });
     this.colab = new ColabClient({ auth: this.auth, gcpProjectId: env.gcpProjectId });
     this.drive = new DriveStorage(this.auth, env.flavorConfig.storageMode);
@@ -134,6 +140,8 @@ export class ValleyLauncher {
       getWatchdogStatus: () => this.watchdog.getStatus(),
       getCloudConfig: () => this.getCloudConfig(),
       setCloudConfig: (next) => this.setCloudConfig(next),
+      getApiKeys: () => this.getApiKeys(),
+      setApiKeys: (next) => this.setApiKeys(next),
       signOut: async () => {
         this.watchdog.stop();
         this.vault.clear();
@@ -165,6 +173,27 @@ export class ValleyLauncher {
     return updated;
   }
 
+  private normalizeApiKeys(next: ApiKeysMap): ApiKeysMap {
+    const clean: ApiKeysMap = {};
+    for (const key of VALLEY_API_KEY_NAMES) {
+      const v = next[key];
+      if (typeof v === 'string' && v.trim().length > 0) {
+        clean[key] = v.trim();
+      }
+    }
+    return clean;
+  }
+
+  getApiKeys(): ApiKeysMap {
+    return { ...this.apiKeys };
+  }
+
+  setApiKeys(next: ApiKeysMap): ApiKeysMap {
+    this.apiKeys = this.normalizeApiKeys(next);
+    this.env.onApiKeysChanged?.({ ...this.apiKeys });
+    return this.getApiKeys();
+  }
+
   getRuntimeInfo(): RuntimeInfo {
     return {
       runtimeId: this.activeRuntimeId,
@@ -174,48 +203,187 @@ export class ValleyLauncher {
   }
 
   /**
-   * For personal flavor on headless API runtimes (no drive.mount), best-effort syncs
-   * secrets.json / models.json / repos.json from the user's visible Drive into /content/cold/factory/.
+   * Syncs personal Drive configs + merges secrets safely into /content/cold/config/secrets.json (chmod 600):
+   * 1. Reads colab_agent_workspace/config/secrets.json from Google Drive (if present).
+   * 2. Merges any non-empty API keys saved in the app's Cloud & OAuth Settings modal on top.
+   * 3. Writes /content/cold/config/secrets.json with 0o600 perms and exports keys to os.environ (never logs values).
    */
-  private async syncPersonalDriveConfigs(runtimeId: string): Promise<void> {
-    if (this.env.flavorKey !== 'personal') return;
-    try {
-      const wanted = ['secrets.json', 'models.json', 'repos.json'];
-      const payload: Record<string, string> = {};
-      for (const fname of wanted) {
-        const matches = await this.drive.listFiles(fname);
-        const exact = matches.find((m) => m.name === fname);
-        if (exact) {
-          payload[fname] = await this.drive.readTextFile(exact.id);
+  private async syncPersonalDriveConfigs(runtimeId: string, gdriveAccessToken?: string): Promise<void> {
+    const factoryFiles: Record<string, string> = {};
+    let driveSecrets: Record<string, unknown> = {};
+
+    if (this.env.flavorKey === 'personal') {
+      try {
+        // 1a. Sync models.json & repos.json to /content/cold/factory/
+        for (const fname of ['models.json', 'repos.json']) {
+          const matches = await this.drive.listFiles(fname);
+          const exact = matches.find((m) => m.name === fname);
+          if (exact) {
+            factoryFiles[fname] = await this.drive.readTextFile(exact.id);
+          }
         }
+      } catch {
+        // Non-fatal: continue to secrets sync.
       }
-      if (Object.keys(payload).length === 0) return;
+
+      try {
+        // 1b. Prefer exact Drive path colab_agent_workspace/config/secrets.json
+        let rawSecrets = await this.drive.readFileByPath(['colab_agent_workspace', 'config', 'secrets.json']);
+        if (!rawSecrets) {
+          const matches = await this.drive.listFiles('secrets.json');
+          const exact = matches.find((m) => m.name === 'secrets.json');
+          if (exact) {
+            rawSecrets = await this.drive.readTextFile(exact.id);
+          }
+        }
+        if (rawSecrets) {
+          const parsed = JSON.parse(rawSecrets) as unknown;
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            driveSecrets = parsed as Record<string, unknown>;
+          }
+        }
+      } catch {
+        // Non-fatal: app-provided API keys still get injected below.
+      }
+    }
+
+    const appOverrides = this.getApiKeys();
+    const cleanGdriveTok = (gdriveAccessToken || '').trim();
+    const hasFactory = Object.keys(factoryFiles).length > 0;
+    const hasDriveSecrets = Object.keys(driveSecrets).length > 0;
+    const hasAppKeys = Object.keys(appOverrides).length > 0;
+    if (!hasFactory && !hasDriveSecrets && !hasAppKeys && !cleanGdriveTok) return;
+
+    try {
+      const driveCold = this.env.flavorConfig.coldFolderPath
+        ? `/content/drive/MyDrive/${this.env.flavorConfig.coldFolderPath.replace(/\/factory\/?$/, '')}`
+        : '';
       const syncCode = [
         'import json, os',
-        'os.makedirs("/content/cold/factory", exist_ok=True)',
-        `_files = json.loads(${JSON.stringify(JSON.stringify(payload))})`,
-        'for _name, _content in _files.items():',
-        '    with open(os.path.join("/content/cold/factory", _name), "w", encoding="utf-8") as _f:',
+        `DRIVE_COLD = ${JSON.stringify(driveCold)}`,
+        'COLD = DRIVE_COLD if (DRIVE_COLD and os.path.isdir(DRIVE_COLD)) else "/content/cold"',
+        'FACTORY_DIR = os.path.join(COLD, "factory")',
+        'CONFIG_DIR = os.path.join(COLD, "config")',
+        'os.makedirs(FACTORY_DIR, exist_ok=True)',
+        'os.makedirs(CONFIG_DIR, exist_ok=True)',
+        `_gdrive_tok = ${JSON.stringify(cleanGdriveTok)}`,
+        'if _gdrive_tok:',
+        '    os.environ["GDRIVE_ACCESS_TOKEN"] = _gdrive_tok',
+        '    _tok_path = "/tmp/.valley_gdrive_token"',
+        '    with open(_tok_path, "w", encoding="utf-8") as _tf:',
+        '        _tf.write(_gdrive_tok)',
+        '    os.chmod(_tok_path, 0o600)',
+        `_factory_files = json.loads(${JSON.stringify(JSON.stringify(factoryFiles))})`,
+        'for _name, _content in _factory_files.items():',
+        '    with open(os.path.join(FACTORY_DIR, _name), "w", encoding="utf-8") as _f:',
         '        _f.write(_content)',
-        'print(f"SYNCED_PERSONAL_CONFIGS={len(_files)}")',
+        `_drive_sec = json.loads(${JSON.stringify(JSON.stringify(driveSecrets))})`,
+        `_app_sec = json.loads(${JSON.stringify(JSON.stringify(appOverrides))})`,
+        'sec_path = os.path.join(CONFIG_DIR, "secrets.json")',
+        'merged = {}',
+        'if os.path.exists(sec_path):',
+        '    try:',
+        '        existing = json.load(open(sec_path, "r", encoding="utf-8"))',
+        '        if isinstance(existing, dict):',
+        '            merged.update(existing)',
+        '    except Exception:',
+        '        pass',
+        'for _k, _v in _drive_sec.items():',
+        '    if isinstance(_k, str) and _v not in (None, ""):',
+        '        merged[_k] = _v',
+        'for _k, _v in _app_sec.items():',
+        '    if isinstance(_k, str) and isinstance(_v, str) and _v.strip():',
+        '        merged[_k] = _v.strip()',
+        'if merged:',
+        '    tmp_path = sec_path + ".tmp"',
+        '    with open(tmp_path, "w", encoding="utf-8") as _sf:',
+        '        json.dump(merged, _sf, indent=2)',
+        '    os.chmod(tmp_path, 0o600)',
+        '    os.replace(tmp_path, sec_path)',
+        '    os.chmod(sec_path, 0o600)',
+        '    for _k, _v in merged.items():',
+        '        if isinstance(_k, str) and isinstance(_v, str) and _v.strip():',
+        '            os.environ[_k] = _v.strip()',
+        'print(f"SYNCED_CONFIGS={len(_factory_files)} SECRETS_KEYS={len(merged)} GDRIVE_SYNC={bool(_gdrive_tok)}")',
       ].join('\n');
       await this.colab.executeCode(runtimeId, syncCode);
     } catch {
-      // Non-fatal: app_v16.py still boots cleanly even without Drive config files.
+      // Non-fatal: app_v16.py still boots cleanly even if config sync fails.
     }
   }
 
-  private async waitForTunnelReachable(liveUrl: string): Promise<void> {
-    const probeUrl = `${liveUrl.replace(/\/$/, '')}/api/health`;
-    for (let i = 0; i < 8; i++) {
-      try {
-        const res = await fetch(probeUrl, { cache: 'no-store' });
-        if (res.ok) return;
-      } catch {
-        // Cloudflare edge DNS propagation can take a few seconds on mobile networks.
+  private async waitForTunnelReachable(liveUrl: string, proxyToken?: string): Promise<void> {
+    const probeUrl = `${liveUrl.replace(/\/+$/, '')}/api/config`;
+    const deadline = Date.now() + 20_000;
+    let lastError = 'no response';
+    const headers: Record<string, string> = {};
+    if (proxyToken) {
+      headers.Authorization = `token ${proxyToken}`;
+      headers['X-Colab-Runtime-Proxy-Token'] = proxyToken;
+    }
+
+    const capHttp = (
+      window as unknown as {
+        Capacitor?: {
+          Plugins?: {
+            CapacitorHttp?: {
+              request: (opts: {
+                url: string;
+                method: string;
+                headers?: Record<string, string>;
+              }) => Promise<{ status: number; data: unknown }>;
+            };
+          };
+        };
       }
+    ).Capacitor?.Plugins?.CapacitorHttp;
+
+    while (Date.now() < deadline) {
+      // 1. Try standard WebView fetch (confirms tunnel DNS + CORS readiness)
+      try {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+        const res = await fetch(probeUrl, {
+          method: 'GET',
+          cache: 'no-store',
+          headers,
+          signal: ctrl ? ctrl.signal : undefined,
+        });
+        if (timer) clearTimeout(timer);
+        if (res.status === 200) {
+          const data = (await res.json().catch(() => null)) as { repos?: unknown; models?: unknown } | null;
+          if (data && (data.repos || data.models)) return;
+          lastError = 'HTTP 200 but missing repos/models JSON';
+        } else {
+          lastError = `HTTP ${res.status}`;
+        }
+      } catch (err) {
+        const fetchMsg = err instanceof Error ? err.message : String(err);
+        lastError = `fetch: ${fetchMsg}`;
+        // 2. Fallback to native CapacitorHttp (bypasses WebView CORS if tunnel is up without CORS)
+        if (capHttp) {
+          try {
+            const nat = await capHttp.request({ url: probeUrl, method: 'GET', headers });
+            if (nat && nat.status === 200) {
+              const parsed =
+                typeof nat.data === 'string'
+                  ? (JSON.parse(nat.data) as { repos?: unknown; models?: unknown })
+                  : (nat.data as { repos?: unknown; models?: unknown } | null);
+              if (parsed && (parsed.repos || parsed.models)) return;
+              lastError = `CapacitorHttp 200 but invalid JSON`;
+            } else {
+              lastError = `fetch(${fetchMsg}) / CapacitorHttp HTTP ${nat?.status ?? 'err'}`;
+            }
+          } catch (natErr) {
+            lastError = `fetch(${fetchMsg}) / CapacitorHttp(${natErr instanceof Error ? natErr.message : String(natErr)})`;
+          }
+        }
+      }
+      if (Date.now() + 1500 >= deadline) break;
       await new Promise((r) => setTimeout(r, 1500));
     }
+
+    throw new Error(`Backend not ready at ${probeUrl} after 20s (${lastError}). Tap Launch / Restart Valley to retry.`);
   }
 
   async launchOrRestart(variant?: RuntimeVariant): Promise<void> {
@@ -224,7 +392,7 @@ export class ValleyLauncher {
       saveStoredVariant(variant);
     }
 
-    await this.auth.getAccessToken();
+    const oauthToken = await this.auth.getAccessToken();
     const runtimes = await this.colab.listRuntimes();
     const matchingRunning = runtimes.find(
       (r) => r.state === 'RUNNING' && r.variant === this.selectedVariant
@@ -235,7 +403,7 @@ export class ValleyLauncher {
     const conn = rt.connectionInfo ?? (await this.colab.getConnectionInfo(rt.runtimeId));
     this.activeConn = conn;
 
-    await this.syncPersonalDriveConfigs(rt.runtimeId);
+    await this.syncPersonalDriveConfigs(rt.runtimeId, oauthToken);
 
     // Stage factory stack if needed, start app_v16.py on port 8765, and open cloudflared HTTPS tunnel.
     const execRes = await this.colab.executeCode(rt.runtimeId, this.env.bootstrapCommand);
@@ -250,10 +418,11 @@ export class ValleyLauncher {
       );
     }
 
-    await this.waitForTunnelReachable(liveUrl);
+    const proxyToken = liveUrl.includes('.colab.dev') ? conn.token : undefined;
+    await this.waitForTunnelReachable(liveUrl, proxyToken);
     this.activeLiveUrl = liveUrl;
     this.watchdog.start(rt.runtimeId, conn, liveUrl);
-    this.onReady(liveUrl);
+    this.onReady(liveUrl, proxyToken);
   }
 
   async switchRuntime(variant: RuntimeVariant): Promise<void> {
@@ -401,10 +570,11 @@ export class ValleyLauncher {
       },
     });
 
-    await this.waitForTunnelReachable(liveUrl);
+    const proxyToken = liveUrl.includes('.colab.dev') ? conn.token : undefined;
+    await this.waitForTunnelReachable(liveUrl, proxyToken);
     this.activeLiveUrl = liveUrl;
     this.watchdog.start(rt.runtimeId, conn, liveUrl);
-    this.onReady(liveUrl);
+    this.onReady(liveUrl, proxyToken);
     return liveUrl;
   }
 

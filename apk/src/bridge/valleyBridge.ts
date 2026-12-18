@@ -1,5 +1,20 @@
 import type { RuntimeVariant, WatchdogStatus } from '../colab/types';
 
+export const VALLEY_API_KEY_NAMES = [
+  'GEMINI_API_KEY',
+  'NVIDIA_API_KEY',
+  'GROQ_API_KEY',
+  'CEREBRAS_API_KEY',
+  'MISTRAL_API_KEY',
+  'HF_TOKEN',
+  'CLOUDFLARE_API_TOKEN',
+  'OPENROUTER_API_KEY',
+  'OPENAI_API_KEY',
+] as const;
+
+export type ValleyApiKeyName = (typeof VALLEY_API_KEY_NAMES)[number];
+export type ApiKeysMap = Partial<Record<ValleyApiKeyName, string>>;
+
 export interface CloudConfig {
   gcpProjectId: string;
   webClientId: string;
@@ -54,6 +69,8 @@ export interface ValleyNativeBridge {
   getWatchdogStatus: () => WatchdogStatus;
   getCloudConfig: () => CloudConfig;
   setCloudConfig: (next: Partial<CloudConfig>) => CloudConfig;
+  getApiKeys: () => ApiKeysMap;
+  setApiKeys: (next: ApiKeysMap) => ApiKeysMap;
   signOut: () => Promise<void>;
 }
 
