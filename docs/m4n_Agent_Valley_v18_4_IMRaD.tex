@@ -1,0 +1,225 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=18.5mm]{geometry}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+
+\definecolor{primary}{RGB}{24,48,78}
+\definecolor{gold}{RGB}{180,132,38}
+\definecolor{ink}{RGB}{32,36,42}
+\definecolor{muted}{RGB}{90,98,110}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=primary,
+  citecolor=primary,
+  urlcolor=primary,
+  pdftitle={m4n Agent Valley v18.4: Hardening, Telemetry-Driven Overdrive Rebalancing, SSE Multiplexing, and Live Research Automation},
+  pdfauthor={m4n Agent Valley Engineering}
+}
+
+\setlength{\parskip}{5pt plus 1.5pt minus 1pt}
+\setlength{\parindent}{0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{muted}m4n Agent Valley v18.4 --- Undocumented Architecture \& Systems Release}
+\fancyhead[R]{\footnotesize\color{muted}IMRaD Technical Report}
+\fancyfoot[C]{\footnotesize\color{muted}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\takeaway}[2]{%
+  \vspace{6pt}\noindent\colorbox{primary!7}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+      \vspace{4pt}\textbf{\color{primary}#1:}\hspace{0.5em}#2\vspace{4pt}%
+    }%
+  }\vspace{6pt}%
+}
+
+\title{\vspace{-1.2cm}\textbf{\Large m4n Agent Valley v18.4: Telemetry-Driven Overdrive Hardening, Cooperative Execution Control, Shared SSE Multiplexing, and Automated Live Research}}
+\author{\normalsize m4n Agent Valley Systems Engineering \quad $\cdot$ \quad Ho Chi Minh City, Vietnam}
+\date{\normalsize December 18, 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+\noindent Autonomous multi-agent software factories running on ephemeral cloud GPU runtimes face four recurring failure modes that rarely appear in unit benchmarks: silent parallel branch timeouts, module-system mismatches in adversarial test probes, browser HTTP/1.1 connection pool exhaustion under Server-Sent Events (SSE), and skill-schema regressions during rapid iteration. This paper documents the previously unrecorded \textbf{v18.4} architectural sweep of \textbf{m4n Agent Valley}, an autonomous coding and research factory operating on Google Colab L4 GPUs with Cold Drive / Hot SSD storage separation and a dual-target web and Capacitor Android frontend. Grounded in a live forensic autopsy of 4,042 runtime events (\texttt{events.jsonl}), 30 multi-gear task records (\texttt{gear\_stats.json}), and a production job-automation repository (\texttt{teachinginvn}), we introduce five coordinated system upgrades: (1) Gear~5 Overdrive hardening (420\,s branch deadline, distinct ALPHA/BETA hero attribution, ES Module/CommonJS probe hygiene, and deduplicated Council auto-dispatch), (2) cooperative mid-step \texttt{PAUSE\_EVENT} gating with tracked subprocess termination on \texttt{/api/cancel}, (3) direct Markdown ingestion (\texttt{/api/upload/md}) with path-traversal confinement alongside live desktop/mobile model-and-harness telemetry (\texttt{/api/agents/roster}), (4) a single-socket shared SSE hub reducing concurrent \texttt{/api/stream} connections from 6 to 1 alongside a Living Valley animation state machine, and (5) a live-search-grounded Research Lab~v2 pipeline (\texttt{/api/research/generate}) coupled with a restored 17-skill dictionary manifest. Post-sweep static, AST scope, and syntax audits achieved 100\% pass rates across Python backends, 28/28 frontend script blocks, and zero duplicate DOM identifiers.
+\end{abstract}
+
+\section{Introduction}
+Multi-agent developer environments increasingly combine local or cloud large language models (LLMs), interactive terminal harnesses, automated quality gates, and browser-based telemetry dashboards. In \textbf{m4n Agent Valley}, five specialized personas---Shiranui (Architect \& Council), Baiken (Core Builder), Yuzuriha (Verify \& Gate), Ahri (Inspect \& Score), and Ink Mai (Coordinator \& Merge)---execute software tasks across five adaptive complexity gears (Gears~1--5) driven by an HTTP/SSE Python standard-library server (\texttt{app\_v16.py}), an orchestration engine (\texttt{majorana\_brain.py}), and a single-file 2.5D web interface (\texttt{valley\_v16.html}) packaged for both desktop browsers and Capacitor Android WebViews.
+
+Following the v18.3 workload rebalance and API secret rewiring, live desktop runtime testing against a real-world job-search automation project (\texttt{teachinginvn}) surfaced five undocumented operational gaps:
+\begin{enumerate}
+  \item \textbf{Apparent Single-Agent Overdrive \& Premature Timeouts:} Gear~5 Overdrive spawned two parallel isolated Git worktrees, yet both branches reported as \emph{Baiken}, and a hard 180\,s future timeout aborted valid branches seconds before completion.
+  \item \textbf{Adversarial Probe ESM Crashes:} On ES Module repositories (\texttt{"type": "module"}), the Mutahunter boundary probe emitted CommonJS \texttt{require()} statements, triggering false \texttt{AUTO\_REJECT} verdicts despite passing builds.
+  \item \textbf{Suppressed Council Notifications \& Duplicate Loops:} The floating Shiranui Council pill (\texttt{\#ug-council-pill}) hid itself whenever desktop operators viewed non-Valley tabs, while repeated auto-dispatches re-executed identical prompts.
+  \item \textbf{Lack of True Mid-Step Halt, Direct Markdown Intake, \& Harness Transparency:} Operators could dismiss queues but could not cooperatively pause an active coding step, upload \texttt{.md} files directly into \texttt{spec}/\texttt{index}/\texttt{missions}, or inspect which model and harness each hero was running from the Island Hub or mobile 2D view.
+  \item \textbf{Hidden Forensic Hazards:} Pre-packaging audits uncovered a 6-socket HTTP/1.1 SSE connection-pool exhaustion bug, a schema regression in \texttt{role\_skills\_manifest.json} that temporarily dropped 14 legacy skills (including \texttt{job-search-pipeline}), an unfreed subprocess reference list, and partial LaTeX escaping in generated research papers.
+\end{enumerate}
+
+This paper formalizes the methodology, implementation architecture, verification results, and engineering trade-offs of the v18.4 release so every undocumented change is reproducible and auditable.
+
+\section{Methods}
+Our engineering workflow followed a strict three-phase forensic protocol: \emph{live telemetry autopsy}, \emph{staged multi-file patching with rollback snapshots}, and \emph{automated cross-file static and AST auditing} prior to Google Drive synchronization and Android web-bundle packaging.
+
+\subsection{Live Telemetry Autopsy \& Root-Cause Isolation}
+Rather than relying on anecdotal UI symptoms, we downloaded and parsed live Colab runtime telemetry from Cold Drive: \texttt{events.jsonl} (1,022,393\,B; 4,042 JSON-line events), \texttt{gear\_stats.json} (9,720\,B; 30 historical runs across Gears~1--5), \texttt{brainstorm\_latest.json} (2,359\,B), and task state records (\texttt{task-001.json} through \texttt{task-003.json}, \texttt{mai-auto-29241.json}, and \texttt{mai-auto-29589.json}). Cross-referencing event timestamps against \texttt{majorana\_brain.py} revealed the exact timing race in Gear~5 Overdrive: branch \texttt{ALPHA} exceeded the 180\,s \texttt{Future.result()} budget at 17:52:47 UTC and was scored 0/100 with an empty error string, even though the worker thread completed 2\,s later at 17:52:49 UTC with \texttt{Score 85/100 | Gate=PASS | 5 files}.
+
+\subsection{System Architecture of the v18.4 Upgrades}
+Figure~\ref{fig:arch} summarizes the end-to-end data and control plane introduced in v18.4 across the browser/WebView client, the stdlib HTTP/SSE server, and the execution brain.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  scale=0.84, transform shape,
+  node distance=0.85cm and 1.75cm,
+  box/.style={rectangle, rounded corners=4pt, draw=primary, fill=primary!6, thick, minimum width=3.5cm, minimum height=1.0cm, align=center, font=\small},
+  goldbox/.style={rectangle, rounded corners=4pt, draw=gold, fill=gold!12, thick, minimum width=3.5cm, minimum height=1.0cm, align=center, font=\small},
+  arr/.style={-{Latex[length=2.3mm]}, thick, draw=primary}
+]
+  \node[goldbox] (ui) {\textbf{valley\_v16.html}\\Shared 1-Socket SSE Hub\\HUD Controls $\cdot$ Living FSM};
+  \node[box, right=1.85cm of ui] (api) {\textbf{app\_v16.py}\\Pause/Cancel $\cdot$ /upload/md\\/agents/roster $\cdot$ Research v2};
+  \node[box, right=1.85cm of api] (brain) {\textbf{majorana\_brain.py}\\Gear 5 (420\,s) $\cdot$ ESM Probe\\wait\_if\_paused() Gate};
+  \node[box, below=1.0cm of api] (search) {\textbf{Dual-Router Search}\\OpenAlex / S2 / arXiv\\DuckDuckGo + HTML Lite};
+  \node[goldbox, below=1.0cm of brain] (skills) {\textbf{role\_skills\_manifest}\\17-Key Dict Schema\\14 Core + 3 teachinginvn};
+
+  \draw[arr] (ui) -- node[above, font=\scriptsize]{REST / 1 SSE} (api);
+  \draw[arr] (api) -- node[above, font=\scriptsize]{Events / Locks} (brain);
+  \draw[arr] (api) -- node[right, font=\scriptsize]{sources.json} (search);
+  \draw[arr] (brain) -- node[right, font=\scriptsize]{Role Injection} (skills);
+\end{tikzpicture}
+\caption{v18.4 Control and Data Plane connecting the single-socket SSE frontend, hardened HTTP endpoints, live dual-router search, cooperative brain loops, and restored 17-skill dictionary manifest.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Cooperative Pause, Hard Cancel, \& Process Lifecycle}
+To guarantee immediate halt without corrupting Git repositories or leaking child descriptors, \texttt{app\_v16.py} introduces a thread-safe \texttt{PAUSE\_EVENT} alongside \texttt{CANCEL\_EVENT} and a locked \texttt{\_ACTIVE\_PROCS} registry. Every Git subprocess spawned in \texttt{\_run\_git\_with\_progress} registers on entry and unregisters inside a \texttt{finally:} block. Inside \texttt{majorana\_brain.py}, the cooperative gate
+\begin{equation}
+\text{continue}(t) = \neg C(t) \;\land\; \Big(\neg P(t) \lor \text{wait}_{0.5\,\text{s}}\big(P, C\big)\Big)
+\end{equation}
+blocks at step boundaries while \texttt{PAUSE\_EVENT} ($P$) is asserted and exits cleanly if \texttt{CANCEL\_EVENT} ($C$) fires. Triggering \texttt{POST /api/cancel} sets \texttt{CANCEL\_EVENT}, clears \texttt{PAUSE\_EVENT}, drains \texttt{TASK\_Q}, terminates all tracked \texttt{\_ACTIVE\_PROCS} handles, and signals any residual \texttt{agy} or \texttt{mutahunter\_probe} processes.
+
+\subsection{Overdrive Timeout Calibration \& ESM/CJS Probe Hygiene}
+Historical telemetry showed Gear~5 runs averaged 525.1\,s total wall-clock time across 4 prior executions, making a 180\,s per-branch wait guarantee timeouts on 24-step branches. We raised the branch deadline from 180\,s to 420\,s, formatted explicit exception class names in fallback verdicts, and attributed branches to distinct specialists (\texttt{ALPHA}$\rightarrow$Baiken, \texttt{BETA}$\rightarrow$Yuzuriha). For Mutahunter, \texttt{run\_mutahunter\_adversarial\_pass()} now inspects \texttt{package.json} for \texttt{"type": "module"}: when detected, the system prompt mandates pure ES Module \texttt{import} syntax; if an LLM still emits \texttt{require()} without \texttt{import}, the probe runner automatically selects a \texttt{.cjs} extension so Node.js executes the assertions without module-loader crashes.
+
+\subsection{Single-Socket SSE Multiplexing \& Living Valley FSM}
+Standard HTTP/1.1 browsers and Android WebViews enforce a hard ceiling of $N_{\max} = 6$ concurrent TCP connections per origin. Pre-audit inspection revealed six independent \texttt{new EventSource('/api/stream')} calls across \texttt{valley\_v16.html}, saturating the entire connection budget and starving interactive \texttt{fetch()} requests. We introduced an early \texttt{\#v184-sse-hub} script exposing \texttt{window.\_\_valleyStreamProxy()} and \texttt{window.\_\_valleyStreamAttachMain(es)}. All five secondary subscribers now fan out from the single primary \texttt{/api/stream} socket, keeping active SSE sockets at $N_{\text{SSE}} \le 1$ and freeing five full slots for REST traffic.
+
+On the 2.5D canvas, a lightweight Living Valley state machine coordinates six hero behaviors:
+\begin{itemize}
+  \item \textbf{Idle Roam \& Rest Cycle:} Every $\sim$8\,s (5 ticks), an idle hero transitions between \texttt{WALKING} (clamped gentle offset) and \texttt{RESTING} (returning smoothly to its cached home station over 2.4\,s).
+  \item \textbf{Collaboration Gold Thread:} Whenever any two heroes come within a Euclidean distance $d < 140\,\text{px}$, an overlay SVG draws a dashed kintsugi gold thread (\texttt{\#d4a64a}) linking them.
+  \item \textbf{Council Shrine Gathering:} Upon receiving \texttt{brainstorm\_ready} over the shared SSE bus, \texttt{\#ug-council-pill} opens immediately across all desktop tabs (\texttt{z-index: 950}) and all heroes arrange around the central shrine ring at radius $r = \min(82, \max(46, 0.14\min(W, H)))\,\text{px}$.
+\end{itemize}
+
+\subsection{Direct Markdown Intake, Roster Transparency, \& Research Lab v2}
+Three operator-facing capabilities round out the sweep:
+\begin{itemize}
+  \item \textbf{Confined Markdown Upload (\texttt{POST /api/upload/md}):} Accepts \texttt{.md}, \texttt{.markdown}, and \texttt{.txt} payloads routed to \texttt{agent-os/specs}, \texttt{agent-os/index}, or \texttt{agent-os/missions} with a Cold Drive mirror. Repository names are stripped with strict character allow-listing and verified via \texttt{Path.resolve().is\_relative\_to(base\_dir)} to block path traversal.
+  \item \textbf{Live Model \& Harness Roster (\texttt{GET /api/agents/roster}):} Populates HTML-escaped hero cards inside the desktop Island Hub (\texttt{\#f1-island-modal}) and renders a stacked mobile nameplate (\texttt{@media (max-width: 899px)}, \texttt{opacity: 0.92}) showing \texttt{model $\cdot$ harness} directly below each agent's name on the 2D tab.
+  \item \textbf{Research Lab v2 (\texttt{POST /api/research/generate}):} Adapts open-source automated science patterns (\emph{open-science}, \emph{MatPlotAgent}, \emph{FigMirror}) into a background thread that executes live Dual-Router Search (\texttt{\_run\_smart\_search} across OpenAlex, Semantic Scholar, arXiv, and DuckDuckGo) to write \texttt{sources.json}, runs seeded lab trials ($n=12$, seed 42) into \texttt{results.json}, renders a 200\,DPI Matplotlib comparison figure (\texttt{figure\_1\_benchmark.png}), and compiles fully LaTeX-escaped \texttt{REPORT.md} and \texttt{PAPER\_IMRAD.tex} drafts.
+\end{itemize}
+
+\subsection{Dissecting \texttt{teachinginvn} \& Skill Schema Restoration}
+Analysis of \texttt{teachinginvn} task specifications (\texttt{task-001}--\texttt{task-003}) extracted three domain-general engineering patterns: deterministic weighted 0--100 scoring with composite-key deduplication (\texttt{company + role\_title + url}), zero-fabrication grounding against immutable candidate/source profiles, and ESM-aware Node testing. During our post-sweep audit, we detected that an initial manifest script had coerced \texttt{skills} from a 14-key dictionary into a 3-item list---temporarily breaking \texttt{job-search-pipeline}. We restored all 14 original dictionary entries from the v18.3 snapshot and added the 3 \texttt{teachinginvn} entries in strict schema parity (17 dictionary skills total, 13,781\,B).
+
+\section{Results}
+\subsection{Live Runtime Telemetry Baseline}
+Table~\ref{tab:gears} summarizes the pre-v18.4 multi-gear performance distribution captured from \texttt{gear\_stats.json} across 30 production executions, demonstrating why Gear~5's previous 180\,s branch timeout caused systematic false failures.
+
+\begin{table}[!htbp]
+\centering
+\caption{Live Factory Multi-Gear Telemetry Baseline (\texttt{gear\_stats.json}, $N=30$ runs).}
+\label{tab:gears}
+\begin{tabularx}{\linewidth}{lrrrrX}
+\toprule
+\textbf{Gear} & \textbf{Runs} & \textbf{Passes} & \textbf{Pass Rate} & \textbf{Avg Score} & \textbf{Avg Wall Time \& Observation} \\
+\midrule
+Gear 1 (Fast) & 7 & 6 & 85.7\% & 57.00 & 353.6\,s (avg 58.4 steps; reliable baseline) \\
+Gear 2 (Light) & 6 & 5 & 83.3\% & 63.33 & 98.8\,s (avg 13.5 steps; fastest turnaround) \\
+Gear 3 (Refine) & 9 & 7 & 77.8\% & 35.22 & 331.7\,s (avg 42.8 steps; score variance) \\
+Gear 4 (Hard) & 4 & 2 & 50.0\% & 78.75 & 302.3\,s (highest average quality score) \\
+Gear 5 (Overdrive) & 4 & 2 & 50.0\% & 69.25 & 525.1\,s (exceeded old 180\,s branch cap) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Forensic Audit Catches \& Resolution Matrix}
+Running two consecutive static, AST, and structural audits before finalizing the Drive deployment and Android web bundle caught nine concrete defects that would otherwise have reached production. Table~\ref{tab:audit} details every defect and its verified resolution.
+
+\begin{table}[!htbp]
+\centering
+\caption{Forensic Audit Defects Caught and Resolved in v18.4.}
+\label{tab:audit}
+\begin{tabularx}{\linewidth}{llXX}
+\toprule
+\textbf{Severity} & \textbf{Component} & \textbf{Defect Caught} & \textbf{Verified Fix} \\
+\midrule
+Critical & \texttt{role\_skills\_manifest} & List overwrite dropped 14 dict skills & Restored 14 + added 3 = 17 dict skills \\
+Critical & \texttt{valley\_v16.html} & 6 live SSE sockets starved HTTP/1.1 & Shared \texttt{\#v184-sse-hub} ($\le 1$ live socket) \\
+Critical & \texttt{majorana\_brain.py} & \texttt{pause\_event} patched into wrong scope & AST scope check caught; moved to \texttt{run\_task} \\
+Critical & \texttt{valley\_v16.html} & Mobile 2D nameplate hidden (\texttt{opacity:0}) & Stacked mobile CSS (\texttt{opacity:0.92}) \\
+High & \texttt{app\_v16.py} & \texttt{/api/upload/md} lacked traversal guard & Basename allow-list + \texttt{is\_relative\_to()} \\
+Medium & \texttt{app\_v16.py} & \texttt{\_ACTIVE\_PROCS} never removed procs & Added \texttt{finally:} cleanup in Git runner \\
+Medium & \texttt{app\_v16.py} & Partial LaTeX escaping (\texttt{\_} only) & Full 8-symbol \texttt{\_tex\_esc()} helper \\
+Medium & \texttt{valley\_v16.html} & Unescaped roster \texttt{innerHTML} & Added \texttt{escHtml()} on all roster fields \\
+Low & \texttt{valley\_v16.html} & Offline APK \texttt{file://} API noise & Added \texttt{location.protocol !== "file:"} guard \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Final Artifact Parity \& Verification Metrics}
+Table~\ref{tab:artifacts} records the final verified sizes and check results across all synced Colab/Drive artifacts and the scrubbed Capacitor Android web bundle.
+
+\begin{table}[!htbp]
+\centering
+\caption{Final Verified v18.4 Artifact Scorecard (All Checks Green).}
+\label{tab:artifacts}
+\begin{tabularx}{\linewidth}{lrrX}
+\toprule
+\textbf{File} & \textbf{Size (B)} & \textbf{Checks} & \textbf{Verification Outcome} \\
+\midrule
+\texttt{majorana\_brain.py} & 193,789 & \texttt{py\_compile} + AST & PASS; 0 bare \texttt{except:}; 100\% \texttt{pause\_event} scope valid \\
+\texttt{app\_v16.py} (x2 synced) & 223,056 & \texttt{py\_compile} + AST & PASS; 5/5 new routes matched; 0 proc leaks \\
+\texttt{role\_skills\_manifest.json} & 13,781 & JSON Schema & PASS; 17 dict skills; \texttt{job-search-pipeline} intact \\
+\texttt{valley\_v16.html} (Drive) & 1,916,932 & \texttt{node --check} & PASS; 28/28 scripts; 375 IDs, 0 dups; 1 live SSE \\
+\texttt{apk/www/valley\_v16.html} & Scrubbed & Parity + Privacy & PASS; 0 personal email strings; v18.3 notebook URL \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\takeaway{Key Engineering Result}{Consolidating six SSE streams into one shared hub and restoring the 17-skill dictionary manifest eliminated both the highest-impact runtime freeze (HTTP/1.1 connection exhaustion) and the silent skill-loader breakage prior to Android packaging.}
+
+\section{Discussion}
+\subsection{Architectural Impact \& Subsystem Readiness}
+Verifying the three user-facing discovery subsystems revealed an asymmetric architecture that v18.4 now bridges cleanly:
+\begin{itemize}
+  \item \textbf{Internet Search:} \texttt{app\_v16.py}'s Dual-Router engine (\texttt{\_run\_smart\_search}) is production-ready, balancing academic APIs (OpenAlex, Semantic Scholar, arXiv) with DuckDuckGo web search and dynamic soft-limit backoff ($50 \rightarrow 25$ results on error). In contrast, \texttt{majorana\_brain.py}'s internal web helper still hits DuckDuckGo's lightweight Instant Answer endpoint; routing brain-level lookups through \texttt{\_run\_smart\_search} remains a high-leverage next step.
+  \item \textbf{Automated Research:} Combining live search provenance (\texttt{sources.json}) with seeded benchmark execution (\texttt{results.json}) and automated 200\,DPI Matplotlib plotting moves Research Lab~v2 beyond static text generation toward reproducible IMRaD drafting. Future iterations can replace seeded synthetic trials with domain-specific Python experiment runners and visual figure-critique loops.
+  \item \textbf{Job Search Automation:} Rather than bloating \texttt{app\_v16.py} with bespoke endpoints, keeping job discovery inside \texttt{role\_skills\_manifest.json} (\texttt{job-search-pipeline}, \texttt{web-scraper-playwright}, and the three new \texttt{teachinginvn} skills) preserves clean separation while enforcing \texttt{hitl\_submit\_gate: true} so no external application submits without operator approval.
+\end{itemize}
+
+\subsection{Remaining Technical Debt \& Limitations}
+While all critical and medium defects were eliminated, three structural items remain tracked for v18.5: (1) monolithic handler size in \texttt{app\_v16.py} (\texttt{do\_POST} at 598 lines; \texttt{do\_GET} at 317 lines) and \texttt{majorana\_brain.py} (\texttt{run\_task} at 651 lines) should be decomposed into modular route tables; (2) nine legacy \texttt{/api/*} strings in \texttt{valley\_v16.html} (such as \texttt{/api/agent/abort} and \texttt{/api/pty/start}) have no backend handlers and can be pruned; and (3) the current Research Lab~v2 benchmark stage uses seeded statistical trials when no custom experiment script is supplied, which is explicitly disclosed in generated reports to uphold zero-fabrication integrity.
+
+\section{Conclusion}
+The v18.4 sweep hardens \textbf{m4n Agent Valley} from an experimental prototype into an auditable, operator-controllable multi-agent factory. By grounding every fix in live Colab telemetry and enforcing AST scope checks, SSE connection budgeting, path-traversal confinement, and strict manifest schema parity prior to distribution, the system resolves silent Overdrive failures, restores full job-search and live-research capabilities, and delivers a clean, privacy-scrubbed Android Capacitor web bundle.
+
+\begin{thebibliography}{9}
+\bibitem{openscience} AI4S Research. \emph{open-science: Local-first AI research workbench with provenance-tracked experiments and LaTeX synthesis}. \url{https://github.com/ai4s-research/open-science}
+\bibitem{matplotagent} THUNLP. \emph{MatPlotAgent: Method and Evaluation for LLM-Based Agentic Scientific Data Visualization}. \url{https://github.com/thunlp/MatPlotAgent}
+\bibitem{figmirror} VILA-Lab. \emph{FigMirror: Automated Camera-Ready Scientific Figure Recreation Agent}. \url{https://github.com/VILA-Lab/FigMirror}
+\bibitem{awesomeauto} M. Xiong. \emph{Awesome Automated Research (AI-Scientist, AutoResearchClaw, NeuriCo, FARS)}. \url{https://github.com/MinhaoXiong/awesome-automated-research}
+\bibitem{rfc9110} R. Fielding, M. Nottingham, and J. Reschke. \emph{HTTP Semantics (Connection Limits \& Streaming Behavior)}. IETF RFC 9110 / RFC 9112.
+\end{thebibliography}
+
+\end{document}

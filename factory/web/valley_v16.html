@@ -1,6 +1,46 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="washi">
 <head>
+<script id="v184-sse-hub">
+(function () {
+  var sharedEs = null;
+  var subs = [];
+  function ensureShared() {
+    if (sharedEs) return sharedEs;
+    if (location.protocol === "file:" || location.search.indexOf("dryRun=1") !== -1 || typeof EventSource === "undefined") return null;
+    try {
+      sharedEs = new EventSource("/api/stream");
+      sharedEs.addEventListener("message", function (ev) {
+        for (var i = 0; i < subs.length; i++) {
+          if (typeof subs[i].onmessage === "function") {
+            try { subs[i].onmessage(ev); } catch (_) {}
+          }
+        }
+      });
+    } catch (_) {}
+    return sharedEs;
+  }
+  window.__valleyStreamAttachMain = function (es) {
+    if (sharedEs && sharedEs !== es) { try { sharedEs.close(); } catch (_) {} }
+    sharedEs = es;
+    if (!es) return;
+    es.addEventListener("message", function (ev) {
+      for (var i = 0; i < subs.length; i++) {
+        if (typeof subs[i].onmessage === "function") {
+          try { subs[i].onmessage(ev); } catch (_) {}
+        }
+      }
+    });
+  };
+  window.__valleyStreamProxy = function () {
+    var p = { onmessage: null, onerror: null, onopen: null, close: function () { var idx = subs.indexOf(p); if (idx !== -1) subs.splice(idx, 1); } };
+    subs.push(p);
+    ensureShared();
+    return p;
+  };
+})();
+</script>
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>&lt;m4n Agent Valley — 2.5D Papercut Diorama &amp; Anatomical 5-Plane Buddies</title>
@@ -406,7 +446,7 @@ pre#f4-term-out { background: var(--ug-term) !important; backdrop-filter: var(--
 .ug-termux-cursor { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); width: 2.5px; height: 20px; border-radius: 1px; background: var(--ug-caret); pointer-events: none; animation: ugTermuxBlink 1.05s steps(1, end) infinite; }.ug-termux-cursor.hidden { opacity: 0 !important; animation: none !important; }
 @keyframes ugTermuxBlink {0%, 49% { opacity: 1; }50%, 100% { opacity: 0; }
 }#v17InkMaiDrawer #v17InkMaiMic { width: 44px !important; height: 44px !important; flex: 0 0 44px !important; }#v17InkMaiDrawer #v17InkMaiSend { height: 44px !important; padding: 0 18px !important; border-radius: 18px !important; font-size: 14px !important; font-weight: 700 !important; flex: 0 0 auto !important; }/* === 8. FLOATING SHIRANUI COUNCIL ALERT PILL OVER VALLEY ISLAND === */
-#ug-council-pill { position: fixed; top: calc(108px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; max-width: 460px; margin: 0 auto; z-index: 95; display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 13px; border-radius: 18px; background: var(--ug-card) !important; backdrop-filter: var(--ug-blur-lg) !important; -webkit-backdrop-filter: var(--ug-blur-lg) !important; border: 1.5px solid var(--ug-gold-bd) !important; box-shadow: var(--ug-rim), 0 12px 32px rgba(196, 145, 47, 0.24) !important; color: var(--ug-ink-1) !important; }#ug-council-pill.show { display: flex; }.ug-council-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }.ug-council-title { font-size: 12.5px; font-weight: 800; color: var(--ug-ink-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.ug-council-timer { font-size: 11px; font-weight: 700; color: var(--ug-gold-ink); }.ug-council-go { border-radius: 999px !important; padding: 7px 13px !important; font-size: 11.5px !important; font-weight: 800 !important; cursor: pointer; white-space: nowrap; }/* === 9. FONT LOCK (NO SYSTEM FONT LEAKS) + FULL FILE EXPLORER FROSTED GLASS === */
+#ug-council-pill { position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; max-width: 500px; margin: 0 auto; z-index: 950; display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 13px; border-radius: 18px; background: var(--ug-card) !important; backdrop-filter: var(--ug-blur-lg) !important; -webkit-backdrop-filter: var(--ug-blur-lg) !important; border: 1.5px solid var(--ug-gold-bd) !important; box-shadow: var(--ug-rim), 0 12px 32px rgba(196, 145, 47, 0.24) !important; color: var(--ug-ink-1) !important; }#ug-council-pill.show { display: flex; }.ug-council-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }.ug-council-title { font-size: 12.5px; font-weight: 800; color: var(--ug-ink-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.ug-council-timer { font-size: 11px; font-weight: 700; color: var(--ug-gold-ink); }.ug-council-go { border-radius: 999px !important; padding: 7px 13px !important; font-size: 11.5px !important; font-weight: 800 !important; cursor: pointer; white-space: nowrap; }/* === 9. FONT LOCK (NO SYSTEM FONT LEAKS) + FULL FILE EXPLORER FROSTED GLASS === */
 html, body, button, input, select, textarea, .app-shell, .valley-card, .f3-card, .v16-card, #v17InkMaiDrawer, #f1-island-modal, #f3-research-modal, #f4-terminal-modal { font-family: 'Open Sans', 'Questrial', sans-serif !important; }h1, h2, h3, .section-title, .f1-island-title, .v17-im-title strong, #f3-research-modal strong, .ug-council-title { font-family: 'Shippori Mincho', 'Questrial', serif !important; }code, pre, kbd, samp, .mono, .font-mono,
 #f4-term-out, #f4-ed-text, #fileEditorArea, #v16LogBox, #f3-report-pre,
 #osEditorArea, #osEditorArea2, #f4-cmd-in, .f4-row-name, .f4-row-meta, .f4-cheat-btn { font-family: 'JetBrains Mono', ui-monospace, monospace !important; }/* File Explorer (#f4-terminal-modal) — nuke all legacy opaque solid fills */
@@ -685,7 +725,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
                 <button type="button" class="hud-mini-btn" id="v17VoiceBtn" title="Tap to speak your task into the prompt"><span class="kintsugi-ico" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7.4" y="3.0" width="5.2" height="8.6" rx="2.6" fill="currentColor" fill-opacity="0.09"/><path d="M5.0 9.6A5.0 5.0 0 0 0 15.0 9.6M10 14.6V17.4M7.4 17.4H12.6"/><path d="M10 4.4L9.2 7.8L10.8 9.2" stroke="#D4A64A" stroke-width="1.5"/></svg></span><span>Voice</span></button>
                 <button type="button" class="hud-mini-btn" id="v17SpeakBtn" title="Speak HITL, loop & merge alerts out loud"><span class="kintsugi-ico" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 8.0H6.6L10.6 4.6V15.4L6.6 12.0H3.6Z" opacity="0.45"/><path d="M13.2 7.4L17.0 12.6M17.0 7.4L13.2 12.6" stroke="#C94032" stroke-width="1.7"/></svg></span><span>Speak: Off</span></button>
                 <label class="hud-mini-btn" for="v17MediaFileInput" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Attach screenshot, video, audio, or PDF (CV/doc) for Gemini analysis"><span class="kintsugi-ico" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="4.2" width="13.6" height="11.6" rx="1.8" fill="currentColor" fill-opacity="0.07"/><path d="M4.0 13.6L8.2 9.4L11.4 12.4L13.6 10.4L16.2 13.6"/><path d="M9.6 4.4L8.6 8.2L10.6 10.4" stroke="#D4A64A" stroke-width="1.45"/><circle cx="13.2" cy="7.4" r="1.2" fill="#C94032" stroke="none"/></svg></span><span>Media</span></label>
-                <input type="file" id="v17MediaFileInput" accept="image/*,video/*,audio/*,application/pdf,.pdf" style="display:none;" />
+                <input type="file" id="v17MediaFileInput" accept="image/*,video/*,audio/*,application/pdf,.pdf,.md,.markdown,.txt" style="display:none;" />
                 <span id="v17MmStatus" class="font-mono" style="font-size:10px;opacity:0.8;"></span>
               </div>
             </div>
@@ -4778,6 +4818,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
             function openValleySSE() {
               if (eventSource) { try { eventSource.close(); } catch (_) {} }
               eventSource = new EventSource('/api/stream');
+              if (window.__valleyStreamAttachMain) window.__valleyStreamAttachMain(eventSource);
               eventSource.onopen = () => {
                 const bt = document.getElementById('backendText');
                 const bd = document.getElementById('backendDot');
@@ -5249,7 +5290,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
   function subscribeEvents() {
     if (dryRunMode || typeof EventSource === 'undefined') return;
     try {
-      const es = new EventSource('/api/stream');
+      const es = window.__valleyStreamProxy();
       es.onmessage = (ev) => {
         try {
           const d = JSON.parse(ev.data);
@@ -5552,7 +5593,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
 
   if (location.protocol !== 'file:' && !location.search.includes('dryRun=1') && typeof EventSource !== 'undefined') {
     try {
-      const sbEs = new EventSource('/api/stream');
+      const sbEs = window.__valleyStreamProxy();
       sbEs.onmessage = (e) => { try { handleStepEvent(JSON.parse(e.data)); } catch (_) {} };
     } catch (_) {}
   }
@@ -5851,7 +5892,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
 
   // Auto-refresh file tree when Baiken writes a file over SSE
   try {
-    const es = new EventSource('/api/stream');
+    const es = window.__valleyStreamProxy();
     es.onmessage = (e) => {
       try {
         const ev = JSON.parse(e.data);
@@ -6027,7 +6068,7 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
 
   if (location.protocol !== 'file:' && !location.search.includes('dryRun=1') && typeof EventSource !== 'undefined') {
     try {
-      const es = new EventSource('/api/stream');
+      const es = window.__valleyStreamProxy();
       es.onmessage = (e) => {
         try {
           const ev = JSON.parse(e.data);
@@ -9661,7 +9702,8 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
         (document.getElementById("f4-terminal-modal") && document.getElementById("f4-terminal-modal").classList.contains("open")) ||
         (document.getElementById("v17InkMaiDrawer") && document.getElementById("v17InkMaiDrawer").classList.contains("open"))
       );
-      var onValley = (!activeTab || activeTab === "valley") && !modalOpen;
+      var isDesktop = window.innerWidth >= 900;
+      var onValley = isDesktop || ((!activeTab || activeTab === "valley") && !modalOpen);
       pill.classList.toggle("show", hasPending && onValley);
     }
 
@@ -9990,6 +10032,297 @@ html[data-theme="void"] #v17BrainstormBox.ug-flash-highlight,
   function init() {
     injectAppsRunner();
     injectAutoSimSpecControls();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+
+<script id="v184-full-sweep-js">
+(function () {
+  // Inject compact v18.4 styles into the primary stylesheet so style-tag hygiene stays clean
+  var css = [
+    ".v184-ctrl-cluster{display:inline-flex;gap:4px;align-items:center;margin-left:4px;}",
+    ".v184-ctrl-btn{height:30px;padding:0 10px;border-radius:999px;border:1px solid rgba(200,162,74,.45);background:rgba(15,23,42,.78);color:#f8fafc;font-size:11px;font-weight:700;cursor:pointer;backdrop-filter:blur(8px);}",
+    ".v184-ctrl-btn.pause.active{background:#c8a24a;color:#0f172a;border-color:#fde68a;}",
+    ".v184-ctrl-btn.cancel{border-color:rgba(201,64,50,.65);color:#fca5a5;}",
+    ".v184-ctrl-btn.cancel:hover{background:#c94032;color:#fff;}",
+    ".v184-roster-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;margin-top:10px;}",
+    ".v184-roster-card{padding:8px 10px;border-radius:12px;border:1px solid rgba(200,162,74,.28);background:rgba(255,255,255,.06);font-size:11px;}",
+    ".v184-roster-card strong{display:block;font-size:12px;margin-bottom:2px;}",
+    ".v184-roster-meta{opacity:.82;font-size:10px;line-height:1.35;}",
+    ".v184-np-sub{display:block;font-size:9px;opacity:.88;color:#fde68a;font-weight:600;white-space:nowrap;}",
+    "@media(max-width:899px){.av-nameplate{opacity:.92 !important;display:flex !important;flex-direction:column !important;align-items:center !important;gap:1px !important;pointer-events:none;}}",
+    "@media(min-width:900px){.v184-np-sub{display:none;}}",
+    ".v184-md-bar{display:inline-flex;gap:4px;align-items:center;margin-left:6px;flex-wrap:wrap;}",
+    ".v184-md-sel{height:24px;border-radius:8px;font-size:10.5px;padding:0 4px;background:rgba(15,23,42,.72);color:#f8fafc;border:1px solid rgba(200,162,74,.4);}",
+    ".v184-collab-svg{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:20;}",
+    ".v184-roam-smooth{transition:transform 2.4s ease-in-out !important;}"
+  ].join("");
+  var firstStyle = document.querySelector("style");
+  if (firstStyle) firstStyle.appendChild(document.createTextNode("\\n/* v18.4 full sweep */\\n" + css));
+
+  var state = { paused: false, councilActive: false, roster: [] };
+
+  // P1: Pause / Cancel hard-halt controls on Top-Left HUD
+  function wirePauseCancel() {
+    var host = document.getElementById("f1-top-left");
+    if (!host || document.getElementById("v184-ctrl-cluster")) return;
+    var wrap = document.createElement("div");
+    wrap.id = "v184-ctrl-cluster";
+    wrap.className = "v184-ctrl-cluster";
+    wrap.innerHTML =
+      '<button type="button" class="v184-ctrl-btn pause" id="v184-pause-btn" title="Pause / Resume agents">Pause</button>' +
+      '<button type="button" class="v184-ctrl-btn cancel" id="v184-cancel-btn" title="Hard-halt active run &amp; clear queue">Cancel</button>';
+    host.appendChild(wrap);
+    document.getElementById("v184-pause-btn").addEventListener("click", async function () {
+      try {
+        var r = await fetch("/api/pause", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+        var d = await r.json();
+        state.paused = !!d.paused;
+        this.classList.toggle("active", state.paused);
+        this.textContent = state.paused ? "Resume" : "Pause";
+      } catch (_) {}
+    });
+    document.getElementById("v184-cancel-btn").addEventListener("click", async function () {
+      try {
+        await fetch("/api/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        state.paused = false;
+        var pb = document.getElementById("v184-pause-btn");
+        if (pb) { pb.classList.remove("active"); pb.textContent = "Pause"; }
+      } catch (_) {}
+    });
+  }
+
+  // P2: Direct .md Upload selector (spec / index / missions)
+  function wireMdUpload() {
+    var lbl = document.querySelector('label[for="v17MediaFileInput"]');
+    if (!lbl || document.getElementById("v184-md-bar")) return;
+    var bar = document.createElement("span");
+    bar.id = "v184-md-bar";
+    bar.className = "v184-md-bar";
+    bar.innerHTML =
+      '<select id="v184-md-target" class="v184-md-sel" title="Markdown upload destination">' +
+      '<option value="spec">.md -> spec</option>' +
+      '<option value="index">.md -> index</option>' +
+      '<option value="missions">.md -> missions</option>' +
+      '</select>' +
+      '<label class="hud-mini-btn" for="v184-md-file" style="cursor:pointer;">+MD</label>' +
+      '<input type="file" id="v184-md-file" accept=".md,.markdown,.txt" style="display:none;" />';
+    lbl.parentNode.insertBefore(bar, lbl.nextSibling);
+    document.getElementById("v184-md-file").addEventListener("change", async function (ev) {
+      var file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      var target = document.getElementById("v184-md-target").value || "spec";
+      var text = await file.text();
+      var repoSel = document.getElementById("repoSelect") || document.querySelector('select[id*="repo"]');
+      var repo = repoSel ? repoSel.value : "";
+      try {
+        var r = await fetch("/api/upload/md", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target: target, filename: file.name, repo: repo, content: text })
+        });
+        var d = await r.json();
+        if (d && d.ok) {
+          bar.setAttribute("title", "Uploaded " + d.filename + " -> " + d.target);
+        }
+      } catch (_) {}
+      ev.target.value = "";
+    });
+  }
+
+  // P2: Model & Harness roster in desktop Island Hub + mobile 2D tab below each agent name
+  function escHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, function (c) {
+      return c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : c === '"' ? "&quot;" : "&#39;";
+    });
+  }
+  async function refreshRoster() {
+    if (window.location.protocol === "file:" || window.location.search.indexOf("dryRun=1") !== -1) return;
+    try {
+      var r = await fetch("/api/agents/roster");
+      if (!r.ok) return;
+      var d = await r.json();
+      if (!d || !Array.isArray(d.roster)) return;
+      state.roster = d.roster;
+      state.paused = !!d.paused;
+      var pb = document.getElementById("v184-pause-btn");
+      if (pb) { pb.classList.toggle("active", state.paused); pb.textContent = state.paused ? "Resume" : "Pause"; }
+
+      // Desktop Island Hub grid
+      var island = document.querySelector("#f1-island-modal .f1-island");
+      if (island) {
+        var grid = document.getElementById("v184-roster-grid");
+        if (!grid) {
+          grid = document.createElement("div");
+          grid.id = "v184-roster-grid";
+          grid.className = "v184-roster-grid";
+          island.appendChild(grid);
+        }
+        grid.innerHTML = d.roster.map(function (a) {
+          return '<div class="v184-roster-card"><strong>' + escHtml(a.name) + '</strong>' +
+            '<div class="v184-roster-meta">' + escHtml(a.role) + '<br/>' + escHtml(a.model) + ' · ' + escHtml(a.harness) + '</div></div>';
+        }).join("");
+      }
+
+      // Mobile 2D tab badge directly under each agent nameplate
+      var map = {};
+      d.roster.forEach(function (a) { map[a.id] = a; map[a.name.toLowerCase()] = a; });
+      document.querySelectorAll(".av-roam-anchor").forEach(function (anchor) {
+        var key = (anchor.dataset.buddy || "").toLowerCase();
+        var np = anchor.querySelector(".av-nameplate");
+        if (!np) return;
+        var match = map[key] || d.roster.find(function (a) { return key.indexOf(a.id) !== -1; }) || d.roster[0];
+        if (!match) return;
+        var sub = np.querySelector(".v184-np-sub");
+        if (!sub) {
+          sub = document.createElement("span");
+          sub.className = "v184-np-sub";
+          np.appendChild(sub);
+        }
+        sub.textContent = match.model.split(":").pop() + " · " + match.harness;
+      });
+    } catch (_) {}
+  }
+
+  // P0: Instant SSE listener for brainstorm_ready so #ug-council-pill pops immediately
+  function wireCouncilSSE() {
+    if (window.location.protocol === "file:" || window.location.search.indexOf("dryRun=1") !== -1 || typeof EventSource === "undefined") return;
+    try {
+      var es = window.__valleyStreamProxy();
+      es.onmessage = function (ev) {
+        try {
+          var msg = JSON.parse(ev.data || "{}");
+          var st = String(msg.stage || msg.type || "").toLowerCase();
+          if (st === "brainstorm_ready") {
+            state.councilActive = true;
+            var pill = document.getElementById("ug-council-pill");
+            if (pill) pill.classList.add("show");
+            gatherAgentsForCouncil(true);
+          } else if (st === "merged" || st === "rejected" || st === "coding") {
+            state.councilActive = false;
+            gatherAgentsForCouncil(false);
+          }
+        } catch (_) {}
+      };
+    } catch (_) {}
+  }
+
+  // P3: Living Valley Canvas FSM (WORKING / WALKING / RESTING / RANDOM_IDLE / COLLABORATING / COUNCIL)
+  var collabSvg = null;
+  var homeOffsets = {};
+  function ensureCollabSvg() {
+    if (collabSvg) return collabSvg;
+    collabSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    collabSvg.setAttribute("class", "v184-collab-svg");
+    document.body.appendChild(collabSvg);
+    return collabSvg;
+  }
+
+  function gatherAgentsForCouncil(active) {
+    var anchors = Array.prototype.slice.call(document.querySelectorAll(".av-roam-anchor"));
+    if (!anchors.length) return;
+    var cx = window.innerWidth * 0.5;
+    var cy = window.innerHeight * 0.48;
+    var r = Math.min(82, Math.max(46, Math.min(window.innerWidth, window.innerHeight) * 0.14));
+    anchors.forEach(function (el, idx) {
+      el.classList.add("v184-roam-smooth");
+      if (active) {
+        var ang = (idx / anchors.length) * Math.PI * 2;
+        el.dataset.v184State = "COUNCIL";
+        el.style.transform = "translate3d(" + Math.round(cx + Math.cos(ang) * r) + "px," + Math.round(cy + Math.sin(ang) * r) + "px,0)";
+      } else {
+        el.dataset.v184State = "RESTING";
+        if (homeOffsets[el.dataset.buddy]) {
+          el.style.transform = homeOffsets[el.dataset.buddy];
+        }
+      }
+    });
+  }
+
+  var idleTickCount = 0;
+  function tickLivingValley() {
+    if (state.paused || state.councilActive) return;
+    var anchors = Array.prototype.slice.call(document.querySelectorAll(".av-roam-anchor"));
+    if (anchors.length < 2) return;
+    idleTickCount += 1;
+    anchors.forEach(function (el) {
+      if (!homeOffsets[el.dataset.buddy] && el.style.transform) homeOffsets[el.dataset.buddy] = el.style.transform;
+    });
+    // Every ~8s (5 ticks), let one resting agent gently roam or return to home station to rest
+    if (idleTickCount % 5 === 0) {
+      var pick = anchors[Math.floor(Math.random() * anchors.length)];
+      if (pick && (!pick.dataset.tier || pick.dataset.tier === "idle")) {
+        pick.classList.add("v184-roam-smooth");
+        var curState = pick.dataset.v184State || "RESTING";
+        if (curState === "WALKING" && homeOffsets[pick.dataset.buddy]) {
+          pick.dataset.v184State = "RESTING";
+          pick.style.transform = homeOffsets[pick.dataset.buddy];
+        } else {
+          pick.dataset.v184State = "WALKING";
+          var rect = pick.getBoundingClientRect();
+          var dx = Math.round((Math.random() - 0.5) * 68);
+          var dy = Math.round((Math.random() - 0.5) * 42);
+          var nx = Math.max(48, Math.min(window.innerWidth - 48, rect.left + dx));
+          var ny = Math.max(96, Math.min(window.innerHeight - 110, rect.top + dy));
+          pick.style.transform = "translate3d(" + Math.round(nx) + "px," + Math.round(ny) + "px,0)";
+        }
+      }
+    }
+    var svg = ensureCollabSvg();
+    // Draw gold collaboration thread when any two agents are within 140px
+    var lines = [];
+    for (var i = 0; i < anchors.length; i++) {
+      var a = anchors[i].getBoundingClientRect();
+      for (var j = i + 1; j < anchors.length; j++) {
+        var b = anchors[j].getBoundingClientRect();
+        var dist = Math.hypot(a.left - b.left, a.top - b.top);
+        if (dist > 10 && dist < 140) {
+          lines.push('<line x1="' + Math.round(a.left) + '" y1="' + Math.round(a.top) + '" x2="' + Math.round(b.left) + '" y2="' + Math.round(b.top) + '" stroke="#d4a64a" stroke-width="2" stroke-dasharray="5 5" opacity="0.72"/>');
+        }
+      }
+    }
+    svg.innerHTML = lines.join("");
+  }
+
+  // P4: Research Lab v2 IMRaD Generator button inside #f3-research-modal
+  function wireResearchV2() {
+    var btnRow = document.getElementById("f3-rep-btn");
+    if (!btnRow || document.getElementById("v184-imrad-btn")) return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.id = "v184-imrad-btn";
+    b.className = "rlab-btn primary";
+    b.textContent = "IMRaD Paper + Charts";
+    btnRow.parentNode.appendChild(b);
+    b.addEventListener("click", async function () {
+      var topicEl = document.getElementById("f3-steer") || document.getElementById("f3-name");
+      var topic = (topicEl && topicEl.value.trim()) || "Top 3 trending topics benchmark";
+      var st = document.getElementById("f3-status");
+      if (st) st.textContent = "Launching Research Lab v2 pipeline...";
+      try {
+        var r = await fetch("/api/research/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic: topic })
+        });
+        var d = await r.json();
+        if (st) st.textContent = d.ok ? ("Running " + d.run_id + " -> results.json, figure_1_benchmark.png, PAPER_IMRAD.tex") : (d.error || "Failed");
+      } catch (_) {
+        if (st) st.textContent = "Connect to live Colab runtime to run Research Lab v2.";
+      }
+    });
+  }
+
+  function init() {
+    wirePauseCancel();
+    wireMdUpload();
+    wireCouncilSSE();
+    wireResearchV2();
+    refreshRoster();
+    setInterval(refreshRoster, 15000);
+    setInterval(tickLivingValley, 1600);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
